@@ -10,6 +10,13 @@ type BillingPanelProps = {
   currentPeriodEnd: string | null;
   hasStripeCustomer: boolean;
   isConfigured: boolean;
+  usage: {
+    plan: "free" | "paid";
+    documents: number;
+    maxDocuments: number;
+    questionsThisMonth: number;
+    monthlyQuestions: number;
+  } | null;
 };
 
 async function startBillingFlow(endpoint: string, orgId: string) {
@@ -33,7 +40,8 @@ export function BillingPanel({
   status,
   currentPeriodEnd,
   hasStripeCustomer,
-  isConfigured
+  isConfigured,
+  usage
 }: BillingPanelProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -49,8 +57,14 @@ export function BillingPanel({
           <h2>Billing</h2>
         </div>
         <p className="muted">
-          {orgName} is {isProvisioned ? "provisioned" : "not provisioned"} for paid access.
+          {orgName} is on the {isProvisioned ? "paid" : "free"} plan.
         </p>
+        {usage ? (
+          <p className="muted">
+            {usage.documents} of {usage.maxDocuments} documents · {usage.questionsThisMonth} of{" "}
+            {usage.monthlyQuestions} questions this month
+          </p>
+        ) : null}
       </div>
 
       <div className="billing-summary">

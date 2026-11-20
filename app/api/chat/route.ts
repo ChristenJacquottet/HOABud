@@ -1,163 +1,209 @@
-import OpenAI from "openai";
+import { openai } from "@ai-sdk/openai";
+import {
+  convertToModelMessages,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+  stepCountIs,
+  streamText,
+  tool,
+  type UIMessage
+} from "ai";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getAuthedContext, getPropertyAccess } from "@/lib/auth/access";
+import { checkCanAsk } from "@/lib/billing/entitlements";
+import { conversationTitle, messageText, rowsToUIMessages } from "@/lib/chat/messages";
 import { env } from "@/lib/env";
-import { chunksToCitations, retrievePropertyChunks } from "@/lib/rag/retrieval";
-import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildSystemPrompt, SEARCH_TOOL_DESCRIPTION } from "@/lib/rag/prompt";
+import {
+  citationHref,
+  citationTitle,
+  searchPropertyChunks,
+  toCitations,
+  type Citation
+} from "@/lib/rag/retrieval";
+import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+/** Prior messages sent to the model for follow-up context. */
+const HISTORY_LIMIT = 12;
+
 const requestSchema = z.object({
   propertyId: z.string().uuid(),
-  message: z.string().trim().min(1).max(4000),
-  conversationId: z.string().uuid().optional()
+  conversationId: z.string().uuid(),
+  message: z.object({
+    id: z.string().min(1).max(128),
+    role: z.literal("user"),
+    parts: z.array(z.object({ type: z.string() }).passthrough()).min(1)
+  })
 });
 
-function sse(event: string, data: unknown) {
-  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+function errorResponse(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status });
 }
 
 export async function POST(request: Request) {
-  const payload = requestSchema.safeParse(await request.json());
-  if (!payload.success) {
-    return NextResponse.json({ error: "Invalid chat request." }, { status: 400 });
-  }
-
   if (!env.OPENAI_API_KEY) {
-    return NextResponse.json({ error: "OPENAI_API_KEY is not configured." }, { status: 503 });
+    return errorResponse("OPENAI_API_KEY is not configured.", 503);
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+  const parsed = requestSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return errorResponse("Invalid chat request.", 400);
   }
 
-  const { data: property, error: propertyError } = await supabase
-    .from("properties")
-    .select("id, org_id, name")
-    .eq("id", payload.data.propertyId)
-    .single();
-
-  if (propertyError || !property) {
-    return NextResponse.json({ error: "Property not found." }, { status: 404 });
+  const context = await getAuthedContext();
+  if (!context) {
+    return errorResponse("Authentication required.", 401);
   }
+
+  const { propertyId, conversationId } = parsed.data;
+  const userMessage = parsed.data.message as unknown as UIMessage;
+  const question = messageText(userMessage);
+  if (!question || question.length > 4000) {
+    return errorResponse("Questions must be between 1 and 4000 characters.", 400);
+  }
+
+  const access = await getPropertyAccess(context, propertyId);
+  if (!access) {
+    return errorResponse("Property not found.", 404);
+  }
+  const { property } = access;
 
   const admin = createSupabaseAdminClient();
-  const chunks = await retrievePropertyChunks({
-    supabaseClient: supabase,
-    propertyId: property.id,
-    orgId: property.org_id,
-    query: payload.data.message
-  });
-  const citations = chunksToCitations(chunks);
-
-  const { data: conversation, error: conversationError } = payload.data.conversationId
-    ? await admin
-        .from("conversations")
-        .select("id")
-        .eq("id", payload.data.conversationId)
-        .eq("property_id", property.id)
-        .single()
-    : await admin
-        .from("conversations")
-        .insert({
-          org_id: property.org_id,
-          property_id: property.id,
-          user_id: user.id,
-          title: payload.data.message.slice(0, 80)
-        })
-        .select("id")
-        .single();
-
-  if (conversationError || !conversation) {
-    return NextResponse.json(
-      { error: conversationError?.message ?? "Could not create conversation." },
-      { status: 500 }
-    );
+  const allowance = await checkCanAsk(admin, property.org_id);
+  if (!allowance.ok) {
+    return errorResponse(allowance.reason, 402);
   }
 
-  await admin.from("messages").insert({
+  // The client generates the conversation id for new chats; reuse it only if
+  // it belongs to this user and property.
+  const { data: existing } = await admin
+    .from("conversations")
+    .select("id, user_id, property_id")
+    .eq("id", conversationId)
+    .maybeSingle();
+
+  if (existing && (existing.user_id !== context.user.id || existing.property_id !== property.id)) {
+    return errorResponse("Conversation not found.", 404);
+  }
+
+  if (!existing) {
+    const { error } = await admin.from("conversations").insert({
+      id: conversationId,
+      org_id: property.org_id,
+      property_id: property.id,
+      user_id: context.user.id,
+      title: conversationTitle(question)
+    });
+    if (error) {
+      return errorResponse("Could not start the conversation.", 500);
+    }
+  }
+
+  const { data: historyRows } = await admin
+    .from("messages")
+    .select("id, role, content, parts")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(HISTORY_LIMIT);
+  const history = rowsToUIMessages((historyRows ?? []).reverse());
+
+  const { error: insertError } = await admin.from("messages").insert({
     org_id: property.org_id,
     property_id: property.id,
-    conversation_id: conversation.id,
+    conversation_id: conversationId,
     role: "user",
-    content: payload.data.message
+    content: question,
+    parts: userMessage.parts as never
   });
+  if (insertError) {
+    return errorResponse("Could not save your message.", 500);
+  }
 
-  const encoder = new TextEncoder();
-  const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY });
+  const citations: Citation[] = [];
 
-  const stream = new ReadableStream({
-    async start(controller) {
-      let answer = "";
-      try {
-        if (!chunks.length) {
-          answer =
-            "I do not have enough indexed document context for that property yet. Upload bylaws or policies first, then ask again.";
-          controller.enqueue(encoder.encode(sse("delta", answer)));
-        } else {
-          const context = chunks
-            .map(
-              (chunk, index) =>
-                `[Source ${index + 1}: ${chunk.document_name}, chunk ${chunk.chunk_index}] ${chunk.content}`
-            )
-            .join("\n\n");
-
-          const completion = await openai.chat.completions.create({
-            model: env.OPENAI_CHAT_MODEL,
-            stream: true,
-            messages: [
-              {
-                role: "system",
-                content:
-                  "You are HOA Bud, a careful HOA document assistant. Answer only from the supplied context. If the context does not answer the question, say so plainly. Cite the relevant source names in the answer."
-              },
-              {
-                role: "user",
-                content: `Property: ${property.name}\n\nContext:\n${context}\n\nQuestion: ${payload.data.message}`
-              }
-            ]
+  const stream = createUIMessageStream({
+    originalMessages: [...history, userMessage],
+    execute: async ({ writer }) => {
+      const searchDocuments = tool({
+        description: SEARCH_TOOL_DESCRIPTION,
+        inputSchema: z.object({
+          query: z
+            .string()
+            .min(2)
+            .max(300)
+            .describe("A standalone search query, rewritten to include context from earlier turns.")
+        }),
+        execute: async ({ query }) => {
+          const chunks = await searchPropertyChunks({
+            supabase: context.supabase,
+            orgId: property.org_id,
+            propertyId: property.id,
+            query
           });
+          const found = toCitations(chunks, citations.length + 1);
+          citations.push(...found);
 
-          for await (const chunk of completion) {
-            const delta = chunk.choices[0]?.delta?.content ?? "";
-            if (delta) {
-              answer += delta;
-              controller.enqueue(encoder.encode(sse("delta", delta)));
-            }
+          for (const citation of found) {
+            writer.write({
+              type: "source-url",
+              sourceId: citation.label,
+              url: citationHref(citation),
+              title: citationTitle(citation)
+            });
           }
+
+          return {
+            results: chunks.map((chunk, index) => ({
+              label: found[index].label,
+              document: chunk.document_name,
+              pages: found[index].pageStart
+                ? [found[index].pageStart, found[index].pageEnd ?? found[index].pageStart]
+                : null,
+              text: chunk.content
+            }))
+          };
         }
+      });
 
-        controller.enqueue(encoder.encode(sse("citations", citations)));
-        controller.enqueue(encoder.encode(sse("done", { conversationId: conversation.id })));
+      const result = streamText({
+        model: openai(env.OPENAI_CHAT_MODEL),
+        instructions: buildSystemPrompt(property.name),
+        messages: await convertToModelMessages([...history, userMessage]),
+        tools: { searchDocuments },
+        // Always ground the first step in a document search.
+        prepareStep: ({ stepNumber }) =>
+          stepNumber === 0 ? { toolChoice: { type: "tool", toolName: "searchDocuments" } } : undefined,
+        stopWhen: stepCountIs(4)
+      });
 
-        await admin.from("messages").insert({
-          org_id: property.org_id,
-          property_id: property.id,
-          conversation_id: conversation.id,
-          role: "assistant",
-          content: answer,
-          citations
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Assistant failed.";
-        controller.enqueue(encoder.encode(sse("error", message)));
-      } finally {
-        controller.close();
+      writer.merge(result.toUIMessageStream());
+    },
+    onError: (error) => {
+      console.error("[chat] stream failed", error);
+      return "The assistant could not finish that answer. Please try again.";
+    },
+    onEnd: async ({ responseMessage, isAborted }) => {
+      const content = messageText(responseMessage);
+      if (!content && isAborted) return;
+
+      const { error } = await admin.from("messages").insert({
+        org_id: property.org_id,
+        property_id: property.id,
+        conversation_id: conversationId,
+        role: "assistant",
+        content,
+        citations: citations as never,
+        parts: responseMessage.parts as never
+      });
+      if (error) {
+        console.error("[chat] failed to persist assistant message", error);
       }
     }
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive"
-    }
-  });
+  return createUIMessageStreamResponse({ stream });
 }

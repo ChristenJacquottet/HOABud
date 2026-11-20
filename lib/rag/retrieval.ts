@@ -1,6 +1,8 @@
-import OpenAI from "openai";
-import { env } from "@/lib/env";
-import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import "server-only";
+import { embedText } from "@/lib/ai/embeddings";
+import type { createSupabaseServerClient } from "@/lib/supabase/server";
+
+type ServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 export type RetrievedChunk = {
   id: string;
@@ -14,6 +16,8 @@ export type RetrievedChunk = {
 };
 
 export type Citation = {
+  /** Label the model uses inline, e.g. "S1". */
+  label: string;
   documentId: string;
   documentName: string;
   pageStart: number | null;
@@ -21,68 +25,65 @@ export type Citation = {
   chunkIndex: number;
 };
 
-export function chunksToCitations(chunks: RetrievedChunk[]): Citation[] {
-  const seen = new Set<string>();
-  const citations: Citation[] = [];
+/** Cosine-similarity floor; below this a chunk is noise for this embedding model. */
+const MIN_SIMILARITY = 0.2;
 
-  for (const chunk of chunks) {
-    const key = `${chunk.document_id}:${chunk.chunk_index}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    citations.push({
-      documentId: chunk.document_id,
-      documentName: chunk.document_name,
-      pageStart: chunk.page_start,
-      pageEnd: chunk.page_end,
-      chunkIndex: chunk.chunk_index
-    });
-  }
-
-  return citations;
-}
-
-export async function embedText(input: string) {
-  if (!env.OPENAI_API_KEY) {
-    throw new Error("OPENAI_API_KEY is not configured.");
-  }
-
-  const openai = new OpenAI({ apiKey: env.OPENAI_API_KEY });
-  const response = await openai.embeddings.create({
-    model: env.OPENAI_EMBEDDING_MODEL,
-    input
-  });
-
-  return response.data[0].embedding;
-}
-
-export async function retrievePropertyChunks({
-  supabaseClient,
-  propertyId,
+/**
+ * Searches one property's indexed chunks. Runs through the user-scoped client,
+ * so RLS (and `is_org_member` inside the RPC) still applies.
+ */
+export async function searchPropertyChunks({
+  supabase,
   orgId,
+  propertyId,
   query,
-  matchCount = 6
+  matchCount = 8
 }: {
-  supabaseClient?: {
-    rpc: (fn: string, args: Record<string, unknown>) => unknown;
-  };
-  propertyId: string;
+  supabase: ServerClient;
   orgId: string;
+  propertyId: string;
   query: string;
   matchCount?: number;
-}) {
+}): Promise<RetrievedChunk[]> {
   const embedding = await embedText(query);
-  const supabase = supabaseClient ?? createSupabaseAdminClient();
-  const { data, error } = (await supabase.rpc("match_document_chunks", {
-    query_embedding: embedding,
+  const { data, error } = await supabase.rpc("match_document_chunks", {
+    query_embedding: JSON.stringify(embedding),
     target_org_id: orgId,
     target_property_id: propertyId,
     match_count: matchCount,
-    min_similarity: 0.08
-  })) as { data: unknown; error: { message: string } | null };
+    min_similarity: MIN_SIMILARITY
+  });
 
   if (error) {
-    throw new Error(error.message);
+    throw new Error(`Document search failed: ${error.message}`);
   }
 
   return (data ?? []) as RetrievedChunk[];
+}
+
+export function pageLabel(pageStart: number | null, pageEnd: number | null) {
+  if (!pageStart) return null;
+  return pageEnd && pageEnd !== pageStart ? `pp. ${pageStart}–${pageEnd}` : `p. ${pageStart}`;
+}
+
+export function toCitations(chunks: RetrievedChunk[], startIndex = 1): Citation[] {
+  return chunks.map((chunk, index) => ({
+    label: `S${startIndex + index}`,
+    documentId: chunk.document_id,
+    documentName: chunk.document_name,
+    pageStart: chunk.page_start,
+    pageEnd: chunk.page_end,
+    chunkIndex: chunk.chunk_index
+  }));
+}
+
+/** Link that opens the source PDF at the cited page (see /api/documents/[id]/view). */
+export function citationHref(citation: Pick<Citation, "documentId" | "pageStart">) {
+  const page = citation.pageStart ? `#page=${citation.pageStart}` : "";
+  return `/api/documents/${citation.documentId}/view${page}`;
+}
+
+export function citationTitle(citation: Citation) {
+  const pages = pageLabel(citation.pageStart, citation.pageEnd);
+  return `[${citation.label}] ${citation.documentName}${pages ? `, ${pages}` : ""}`;
 }

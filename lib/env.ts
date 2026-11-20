@@ -1,44 +1,73 @@
+import "server-only";
 import { z } from "zod";
+
+const optionalString = z.string().min(1).optional();
+const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
 
 const serverEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1).optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
-  OPENAI_API_KEY: z.string().min(1).optional(),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalString,
+  SUPABASE_SERVICE_ROLE_KEY: optionalString,
+
+  OPENAI_API_KEY: optionalString,
   OPENAI_CHAT_MODEL: z.string().default("gpt-4.1-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
-  HOABUD_INGESTION_MODE: z.enum(["sync", "async"]).default("sync"),
+
+  // OCR for scanned PDFs. Without a key, only PDFs with a text layer index.
+  MISTRAL_API_KEY: optionalString,
+  MISTRAL_OCR_MODEL: z.string().default("mistral-ocr-latest"),
+
   HOABUD_JOB_SECRET: z.string().min(16).optional(),
   CRON_SECRET: z.string().min(16).optional(),
+  HOABUD_CHUNK_SIZE: positiveInt(1400),
+  HOABUD_CHUNK_OVERLAP: positiveInt(220),
+
+  HOABUD_FREE_MAX_DOCUMENTS: positiveInt(5),
+  HOABUD_FREE_MONTHLY_QUESTIONS: positiveInt(50),
+  HOABUD_PAID_MAX_DOCUMENTS: positiveInt(500),
+  HOABUD_PAID_MONTHLY_QUESTIONS: positiveInt(5000),
+
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
-  STRIPE_SECRET_KEY: z.string().min(1).optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
-  STRIPE_PRICE_ID_STARTER: z.string().min(1).optional()
+  STRIPE_SECRET_KEY: optionalString,
+  STRIPE_WEBHOOK_SECRET: optionalString,
+  STRIPE_PRICE_ID_STARTER: optionalString
 });
 
+const blankToUndefined = (value: string | undefined) => (value === "" ? undefined : value);
+
 export const env = serverEnvSchema.parse({
-  NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-  SUPABASE_SERVICE_ROLE_KEY:
-    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY,
-  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  OPENAI_CHAT_MODEL: process.env.OPENAI_CHAT_MODEL,
-  OPENAI_EMBEDDING_MODEL: process.env.OPENAI_EMBEDDING_MODEL,
-  HOABUD_INGESTION_MODE: process.env.HOABUD_INGESTION_MODE,
-  HOABUD_JOB_SECRET: process.env.HOABUD_JOB_SECRET,
-  CRON_SECRET: process.env.CRON_SECRET,
-  NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-  STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
-  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
-  STRIPE_PRICE_ID_STARTER: process.env.STRIPE_PRICE_ID_STARTER
+  NEXT_PUBLIC_SUPABASE_URL: blankToUndefined(process.env.NEXT_PUBLIC_SUPABASE_URL),
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: blankToUndefined(
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  ),
+  SUPABASE_SERVICE_ROLE_KEY: blankToUndefined(
+    process.env.SUPABASE_SERVICE_ROLE_KEY ?? process.env.SUPABASE_SECRET_KEY
+  ),
+  OPENAI_API_KEY: blankToUndefined(process.env.OPENAI_API_KEY),
+  OPENAI_CHAT_MODEL: blankToUndefined(process.env.OPENAI_CHAT_MODEL),
+  OPENAI_EMBEDDING_MODEL: blankToUndefined(process.env.OPENAI_EMBEDDING_MODEL),
+  MISTRAL_API_KEY: blankToUndefined(process.env.MISTRAL_API_KEY),
+  MISTRAL_OCR_MODEL: blankToUndefined(process.env.MISTRAL_OCR_MODEL),
+  HOABUD_JOB_SECRET: blankToUndefined(process.env.HOABUD_JOB_SECRET),
+  CRON_SECRET: blankToUndefined(process.env.CRON_SECRET),
+  HOABUD_CHUNK_SIZE: blankToUndefined(process.env.HOABUD_CHUNK_SIZE),
+  HOABUD_CHUNK_OVERLAP: blankToUndefined(process.env.HOABUD_CHUNK_OVERLAP),
+  HOABUD_FREE_MAX_DOCUMENTS: blankToUndefined(process.env.HOABUD_FREE_MAX_DOCUMENTS),
+  HOABUD_FREE_MONTHLY_QUESTIONS: blankToUndefined(process.env.HOABUD_FREE_MONTHLY_QUESTIONS),
+  HOABUD_PAID_MAX_DOCUMENTS: blankToUndefined(process.env.HOABUD_PAID_MAX_DOCUMENTS),
+  HOABUD_PAID_MONTHLY_QUESTIONS: blankToUndefined(process.env.HOABUD_PAID_MONTHLY_QUESTIONS),
+  NEXT_PUBLIC_APP_URL: blankToUndefined(process.env.NEXT_PUBLIC_APP_URL),
+  STRIPE_SECRET_KEY: blankToUndefined(process.env.STRIPE_SECRET_KEY),
+  STRIPE_WEBHOOK_SECRET: blankToUndefined(process.env.STRIPE_WEBHOOK_SECRET),
+  STRIPE_PRICE_ID_STARTER: blankToUndefined(process.env.STRIPE_PRICE_ID_STARTER)
 });
 
 export function hasSupabaseConfig() {
-  return Boolean(
-    env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-  );
+  return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
+}
+
+export function hasStripeConfig() {
+  return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID_STARTER);
 }
 
 export function requireSupabaseConfig() {
@@ -58,4 +87,17 @@ export function requireServiceRoleKey() {
   }
 
   return env.SUPABASE_SERVICE_ROLE_KEY;
+}
+
+export function requireOpenAiKey() {
+  if (!env.OPENAI_API_KEY) {
+    throw new Error("OPENAI_API_KEY is not configured.");
+  }
+
+  return env.OPENAI_API_KEY;
+}
+
+/** Secrets accepted by the background ingestion route (Vercel Cron sends CRON_SECRET). */
+export function jobSecrets() {
+  return [env.HOABUD_JOB_SECRET, env.CRON_SECRET].filter((value): value is string => Boolean(value));
 }

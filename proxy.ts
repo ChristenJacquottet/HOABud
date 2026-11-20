@@ -1,13 +1,15 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { hasSupabaseConfig, requireSupabaseConfig } from "@/lib/env";
 
 export async function proxy(request: NextRequest) {
-  if (!hasSupabaseConfig()) {
+  // Read env directly: lib/env.ts is server-only and validates server secrets.
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const publishableKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !publishableKey) {
     return NextResponse.next({ request });
   }
 
-  const { url, publishableKey } = requireSupabaseConfig();
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(url, publishableKey, {

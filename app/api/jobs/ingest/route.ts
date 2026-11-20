@@ -1,23 +1,31 @@
+import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { env } from "@/lib/env";
-import { processNextIngestionJob } from "@/lib/ingestion/jobs";
+import { jobSecrets } from "@/lib/env";
+import { processIngestionQueue } from "@/lib/ingestion/jobs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-function isAuthorized(request: Request) {
-  const secret = env.HOABUD_JOB_SECRET ?? env.CRON_SECRET;
-  if (!secret) {
-    return false;
-  }
-
-  return request.headers.get("authorization") === `Bearer ${secret}`;
+function safeEqual(a: string, b: string) {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 
-async function runIngestionJobs(request: Request) {
-  if (!env.HOABUD_JOB_SECRET && !env.CRON_SECRET) {
+function isAuthorized(request: Request) {
+  const header = request.headers.get("authorization") ?? "";
+  return jobSecrets().some((secret) => safeEqual(header, `Bearer ${secret}`));
+}
+
+/**
+ * Queue sweeper. Uploads start indexing immediately via `after()`; this route
+ * picks up retries (with backoff) and jobs whose worker died mid-run.
+ * Vercel Cron calls it with `Authorization: Bearer $CRON_SECRET`.
+ */
+async function handle(request: Request) {
+  if (!jobSecrets().length) {
     return NextResponse.json(
-      { error: "HOABUD_JOB_SECRET or CRON_SECRET is required for background ingestion." },
+      { error: "Set HOABUD_JOB_SECRET or CRON_SECRET to enable the ingestion sweeper." },
       { status: 503 }
     );
   }
@@ -26,29 +34,12 @@ async function runIngestionJobs(request: Request) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
 
-  const url = new URL(request.url);
-  const requestedLimit = Number(url.searchParams.get("limit") ?? 1);
-  const limit = Number.isFinite(requestedLimit)
-    ? Math.min(Math.max(requestedLimit, 1), 3)
-    : 1;
-  const results = [];
+  const requested = Number(new URL(request.url).searchParams.get("limit") ?? 3);
+  const limit = Number.isFinite(requested) ? Math.min(Math.max(Math.trunc(requested), 1), 5) : 3;
+  const results = await processIngestionQueue(limit);
 
-  for (let index = 0; index < limit; index += 1) {
-    const result = await processNextIngestionJob();
-    results.push(result);
-    if (!result.processed) break;
-  }
-
-  return NextResponse.json({
-    processed: results.filter((result) => result.processed).length,
-    results
-  });
+  return NextResponse.json({ processed: results.length, results });
 }
 
-export async function GET(request: Request) {
-  return runIngestionJobs(request);
-}
-
-export async function POST(request: Request) {
-  return runIngestionJobs(request);
-}
+export const GET = handle;
+export const POST = handle;

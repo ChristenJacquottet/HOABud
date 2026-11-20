@@ -349,15 +349,15 @@ as $$
     dc.content,
     dc.page_start,
     dc.page_end,
-    1 - (dc.embedding <=> query_embedding) as similarity
+    1 - (dc.embedding operator(extensions.<=>) query_embedding) as similarity
   from public.document_chunks dc
   join public.documents d on d.id = dc.document_id
   where dc.org_id = target_org_id
     and dc.property_id = target_property_id
     and d.status = 'ready'
     and public.is_org_member(dc.org_id)
-    and 1 - (dc.embedding <=> query_embedding) >= min_similarity
-  order by dc.embedding <=> query_embedding
+    and 1 - (dc.embedding operator(extensions.<=>) query_embedding) >= min_similarity
+  order by dc.embedding operator(extensions.<=>) query_embedding
   limit least(greatest(match_count, 1), 20);
 $$;
 

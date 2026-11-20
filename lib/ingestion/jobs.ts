@@ -1,15 +1,22 @@
-import { createSupabaseAdminClient } from "@/lib/supabase/server";
-import { runLlamaIndexIngestion } from "@/lib/ingestion/python-worker";
+import "server-only";
+import { randomUUID } from "node:crypto";
+import { embedTexts } from "@/lib/ai/embeddings";
+import { DOCUMENTS_BUCKET } from "@/lib/documents/storage";
+import { env } from "@/lib/env";
+import { chunkPages } from "@/lib/ingestion/chunking";
+import { parsePdf } from "@/lib/ingestion/pdf";
+import { createSupabaseAdminClient, type SupabaseAdminClient } from "@/lib/supabase/server";
 
-type SupabaseAdminClient = ReturnType<typeof createSupabaseAdminClient>;
+const INSERT_BATCH_SIZE = 100;
+const SIGNED_URL_TTL_SECONDS = 600;
 
 export type IngestionJobResult = {
-  ok: boolean;
   processed: boolean;
+  ok: boolean;
   jobId?: string;
   documentId?: string;
   chunkCount?: number;
-  engine?: string;
+  willRetry?: boolean;
   error?: string;
 };
 
@@ -21,211 +28,164 @@ type ClaimedJob = {
   document_name: string;
   storage_path: string;
   attempts: number;
+  max_attempts: number;
 };
 
-export async function createIngestionJob({
-  admin,
-  orgId,
-  propertyId,
-  documentId
-}: {
-  admin: SupabaseAdminClient;
-  orgId: string;
-  propertyId: string;
-  documentId: string;
-}) {
+/** Errors that will fail the same way on every attempt. */
+class PermanentIngestionError extends Error {}
+
+export async function enqueueIngestionJob(
+  admin: SupabaseAdminClient,
+  { orgId, propertyId, documentId }: { orgId: string; propertyId: string; documentId: string }
+) {
   return admin
     .from("document_ingestion_jobs")
-    .insert({
-      org_id: orgId,
-      property_id: propertyId,
-      document_id: documentId,
-      status: "pending"
-    })
+    .insert({ org_id: orgId, property_id: propertyId, document_id: documentId, status: "pending" })
     .select("id")
     .single();
 }
 
-export async function markJobRunning({
-  admin,
-  jobId,
-  workerId
-}: {
-  admin: SupabaseAdminClient;
-  jobId: string;
-  workerId: string;
-}) {
-  return admin
-    .from("document_ingestion_jobs")
-    .update({
-      status: "running",
-      attempts: 1,
-      locked_by: workerId,
-      locked_at: new Date().toISOString(),
-      started_at: new Date().toISOString(),
-      error_message: null
-    })
-    .eq("id", jobId);
+async function claimJob(admin: SupabaseAdminClient, workerId: string, jobId?: string) {
+  const { data, error } = await admin.rpc("claim_document_ingestion_job", {
+    worker_id: workerId,
+    target_job_id: jobId
+  });
+
+  if (error) throw new Error(`Could not claim ingestion job: ${error.message}`);
+  return (data?.[0] as ClaimedJob | undefined) ?? null;
 }
 
-export async function markJobSucceeded({
-  admin,
-  jobId
-}: {
-  admin: SupabaseAdminClient;
-  jobId: string;
-}) {
-  return admin
-    .from("document_ingestion_jobs")
-    .update({
-      status: "succeeded",
-      completed_at: new Date().toISOString(),
-      locked_by: null,
-      locked_at: null,
-      error_message: null
-    })
-    .eq("id", jobId);
-}
+async function downloadSource(admin: SupabaseAdminClient, storagePath: string) {
+  const storage = admin.storage.from(DOCUMENTS_BUCKET);
+  const [{ data: file, error }, { data: signed }] = await Promise.all([
+    storage.download(storagePath),
+    storage.createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS)
+  ]);
 
-export async function markJobFailed({
-  admin,
-  jobId,
-  message
-}: {
-  admin: SupabaseAdminClient;
-  jobId: string;
-  message: string;
-}) {
-  return admin
-    .from("document_ingestion_jobs")
-    .update({
-      status: "failed",
-      completed_at: new Date().toISOString(),
-      locked_by: null,
-      locked_at: null,
-      error_message: message
-    })
-    .eq("id", jobId);
-}
-
-export async function runIngestionForUploadedBuffer({
-  admin,
-  jobId,
-  fileName,
-  fileBuffer,
-  documentId,
-  orgId,
-  propertyId,
-  storagePath,
-  workerId,
-  markRunning = true
-}: {
-  admin: SupabaseAdminClient;
-  jobId: string;
-  fileName: string;
-  fileBuffer: Buffer;
-  documentId: string;
-  orgId: string;
-  propertyId: string;
-  storagePath: string;
-  workerId: string;
-  markRunning?: boolean;
-}): Promise<IngestionJobResult> {
-  if (markRunning) {
-    await markJobRunning({ admin, jobId, workerId });
+  if (error || !file) {
+    throw new PermanentIngestionError(
+      `Could not download the uploaded PDF: ${error?.message ?? "file missing"}`
+    );
   }
 
-  try {
-    const result = await runLlamaIndexIngestion({
-      fileName,
-      fileBuffer,
-      documentId,
-      orgId,
-      propertyId,
-      storagePath
-    });
+  return {
+    buffer: new Uint8Array(await file.arrayBuffer()),
+    signedUrl: signed?.signedUrl
+  };
+}
 
-    await markJobSucceeded({ admin, jobId });
-    return {
-      ok: true,
-      processed: true,
-      jobId,
-      documentId,
-      chunkCount: result.chunk_count ?? 0,
-      engine: result.engine ?? "llamaindex-python"
-    };
+async function writeChunks(admin: SupabaseAdminClient, job: ClaimedJob, buffer: Uint8Array, signedUrl?: string) {
+  const parsed = await parsePdf({ buffer, sourceUrl: signedUrl });
+
+  const chunks = chunkPages(parsed.pages, {
+    chunkSize: env.HOABUD_CHUNK_SIZE,
+    overlap: env.HOABUD_CHUNK_OVERLAP
+  });
+
+  if (!chunks.length) {
+    throw new PermanentIngestionError(
+      parsed.unreadablePages
+        ? `No readable text: all ${parsed.unreadablePages} pages look scanned and OCR is not configured (set MISTRAL_API_KEY).`
+        : "No readable text was found in this PDF."
+    );
+  }
+
+  const embeddings = await embedTexts(chunks.map((chunk) => chunk.content));
+
+  // The document is in `processing`, which retrieval ignores, so replacing
+  // chunks non-atomically is safe; completion flips it to `ready`.
+  const { error: deleteError } = await admin
+    .from("document_chunks")
+    .delete()
+    .eq("document_id", job.document_id);
+  if (deleteError) throw new Error(`Could not clear old chunks: ${deleteError.message}`);
+
+  for (let start = 0; start < chunks.length; start += INSERT_BATCH_SIZE) {
+    const rows = chunks.slice(start, start + INSERT_BATCH_SIZE).map((chunk, offset) => ({
+      org_id: job.org_id,
+      property_id: job.property_id,
+      document_id: job.document_id,
+      chunk_index: chunk.chunkIndex,
+      content: chunk.content,
+      page_start: chunk.pageStart,
+      page_end: chunk.pageEnd,
+      token_count: chunk.tokenEstimate,
+      embedding: JSON.stringify(embeddings[start + offset]),
+      metadata: { embedding_model: env.OPENAI_EMBEDDING_MODEL }
+    }));
+
+    const { error } = await admin.from("document_chunks").insert(rows);
+    if (error) throw new Error(`Could not save chunks: ${error.message}`);
+  }
+
+  return {
+    chunkCount: chunks.length,
+    metadata: {
+      ingestion_engine: "hoabud-ts",
+      embedding_model: env.OPENAI_EMBEDDING_MODEL,
+      chunk_size: env.HOABUD_CHUNK_SIZE,
+      chunk_overlap: env.HOABUD_CHUNK_OVERLAP,
+      total_pages: parsed.totalPages,
+      text_layer_pages: parsed.textLayerPages,
+      ocr_pages: parsed.ocrPages,
+      unreadable_pages: parsed.unreadablePages
+    }
+  };
+}
+
+async function runClaimedJob(admin: SupabaseAdminClient, job: ClaimedJob): Promise<IngestionJobResult> {
+  try {
+    const { buffer, signedUrl } = await downloadSource(admin, job.storage_path);
+    const { chunkCount, metadata } = await writeChunks(admin, job, buffer, signedUrl);
+
+    const { error } = await admin.rpc("complete_document_ingestion_job", {
+      target_job_id: job.id,
+      final_chunk_count: chunkCount,
+      document_metadata: metadata
+    });
+    if (error) throw new Error(`Could not mark document ready: ${error.message}`);
+
+    return { processed: true, ok: true, jobId: job.id, documentId: job.document_id, chunkCount };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Document indexing failed.";
-    await markJobFailed({ admin, jobId, message });
-    await admin
-      .from("documents")
-      .update({
-        status: "error",
-        error_message: message
-      })
-      .eq("id", documentId);
+    const { data: willRetry, error: failError } = await admin.rpc("fail_document_ingestion_job", {
+      target_job_id: job.id,
+      failure_message: message.slice(0, 1000),
+      retryable: !(error instanceof PermanentIngestionError)
+    });
+
+    if (failError) {
+      console.error("[ingestion] could not record failure", failError);
+    }
 
     return {
-      ok: false,
       processed: true,
-      jobId,
-      documentId,
+      ok: false,
+      jobId: job.id,
+      documentId: job.document_id,
+      willRetry: Boolean(willRetry),
       error: message
     };
   }
 }
 
-export async function processNextIngestionJob(): Promise<IngestionJobResult> {
+/**
+ * Claims and runs one job: a specific one (right after upload) or the next
+ * runnable one in the queue (cron sweep, retries, crashed-worker recovery).
+ */
+export async function processIngestionJob(jobId?: string): Promise<IngestionJobResult> {
   const admin = createSupabaseAdminClient();
-  const workerId = `next-api-${crypto.randomUUID()}`;
-  const { data, error } = (await admin.rpc("claim_document_ingestion_job", {
-    worker_id: workerId
-  })) as { data: ClaimedJob[] | null; error: { message: string } | null };
+  const job = await claimJob(admin, `web-${randomUUID()}`, jobId);
+  if (!job) return { processed: false, ok: true };
+  return runClaimedJob(admin, job);
+}
 
-  if (error) {
-    throw new Error(error.message);
+export async function processIngestionQueue(limit: number) {
+  const results: IngestionJobResult[] = [];
+  for (let index = 0; index < limit; index += 1) {
+    const result = await processIngestionJob();
+    if (!result.processed) break;
+    results.push(result);
   }
-
-  const job = data?.[0];
-  if (!job) {
-    return { ok: true, processed: false };
-  }
-
-  const { data: file, error: downloadError } = await admin.storage
-    .from("hoa-documents")
-    .download(job.storage_path);
-
-  if (downloadError || !file) {
-    const message = downloadError?.message ?? "Could not download source PDF.";
-    await markJobFailed({ admin, jobId: job.id, message });
-    await admin
-      .from("documents")
-      .update({
-        status: "error",
-        error_message: message
-      })
-      .eq("id", job.document_id);
-
-    return {
-      ok: false,
-      processed: true,
-      jobId: job.id,
-      documentId: job.document_id,
-      error: message
-    };
-  }
-
-  const fileBuffer = Buffer.from(await file.arrayBuffer());
-  return runIngestionForUploadedBuffer({
-    admin,
-    jobId: job.id,
-    fileName: job.document_name,
-    fileBuffer,
-    documentId: job.document_id,
-    orgId: job.org_id,
-    propertyId: job.property_id,
-    storagePath: job.storage_path,
-    workerId,
-    markRunning: false
-  });
+  return results;
 }

@@ -9,6 +9,7 @@ import {
   subscriptionPriceId
 } from "@/lib/billing/stripe";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import type { Json } from "@/lib/supabase/database.types";
 
 export const runtime = "nodejs";
 
@@ -26,7 +27,7 @@ async function recordBillingEvent({
       provider: "stripe",
       event_id: event.id,
       event_type: event.type,
-      payload: event
+      payload: event as unknown as NonNullable<Json>
     },
     { onConflict: "event_id", ignoreDuplicates: true }
   );
