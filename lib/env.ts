@@ -13,9 +13,12 @@ const serverEnvSchema = z.object({
   OPENAI_CHAT_MODEL: z.string().default("gpt-4.1-mini"),
   OPENAI_EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
 
-  // OCR for scanned PDFs. Without a key, only PDFs with a text layer index.
+  // OCR for scanned PDFs (see lib/ingestion/ocr.ts). "auto" prefers Mistral,
+  // then falls back to OpenAI vision; "none" indexes text-layer pages only.
+  HOABUD_OCR_PROVIDER: z.enum(["auto", "mistral", "openai", "none"]).default("auto"),
   MISTRAL_API_KEY: optionalString,
   MISTRAL_OCR_MODEL: z.string().default("mistral-ocr-latest"),
+  OPENAI_OCR_MODEL: z.string().default("gpt-4.1-mini"),
 
   HOABUD_JOB_SECRET: z.string().min(16).optional(),
   CRON_SECRET: z.string().min(16).optional(),
@@ -46,7 +49,9 @@ export const env = serverEnvSchema.parse({
   OPENAI_API_KEY: blankToUndefined(process.env.OPENAI_API_KEY),
   OPENAI_CHAT_MODEL: blankToUndefined(process.env.OPENAI_CHAT_MODEL),
   OPENAI_EMBEDDING_MODEL: blankToUndefined(process.env.OPENAI_EMBEDDING_MODEL),
+  HOABUD_OCR_PROVIDER: blankToUndefined(process.env.HOABUD_OCR_PROVIDER),
   MISTRAL_API_KEY: blankToUndefined(process.env.MISTRAL_API_KEY),
+  OPENAI_OCR_MODEL: blankToUndefined(process.env.OPENAI_OCR_MODEL),
   MISTRAL_OCR_MODEL: blankToUndefined(process.env.MISTRAL_OCR_MODEL),
   HOABUD_JOB_SECRET: blankToUndefined(process.env.HOABUD_JOB_SECRET),
   CRON_SECRET: blankToUndefined(process.env.CRON_SECRET),

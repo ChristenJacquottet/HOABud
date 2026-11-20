@@ -1,7 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { jobSecrets } from "@/lib/env";
-import { processIngestionQueue } from "@/lib/ingestion/jobs";
+import { processIngestionQueue, sweepIngestionQueue } from "@/lib/ingestion/jobs";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -36,9 +36,10 @@ async function handle(request: Request) {
 
   const requested = Number(new URL(request.url).searchParams.get("limit") ?? 3);
   const limit = Number.isFinite(requested) ? Math.min(Math.max(Math.trunc(requested), 1), 5) : 3;
+  const housekeeping = await sweepIngestionQueue();
   const results = await processIngestionQueue(limit);
 
-  return NextResponse.json({ processed: results.length, results });
+  return NextResponse.json({ processed: results.length, results, ...housekeeping });
 }
 
 export const GET = handle;

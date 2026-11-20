@@ -1,85 +1,93 @@
 # HOA Bud Architecture
 
-HOA Bud is being rebuilt as a Next.js SaaS app backed by Supabase. The first production wedge is document search for HOA managers: authenticate, create an organization, create properties, upload governing PDFs, index them into pgvector, and chat with cited answers.
+HOA Bud lets community association managers upload governing documents (CC&Rs, bylaws, rules, amendments) per property and ask questions that are answered only from those documents, with links to the cited pages.
 
-## Current Slice
+## Stack
 
-- **Frontend:** Next.js App Router with TypeScript.
-- **Auth:** Supabase Auth through `@supabase/ssr` and the Next.js `proxy.ts` session refresh pattern.
-- **Tenancy:** Organizations, profiles, memberships, invitations, properties, and role checks in Postgres.
-- **Storage:** Private Supabase Storage bucket `hoa-documents`.
-- **Indexing:** The upload route stores the PDF, creates a `document_ingestion_jobs` row, and either runs the Python LlamaIndex worker immediately in local `sync` mode or returns quickly in production `async` mode. Queued work can be processed by the protected Next.js job endpoint in environments that include Python dependencies, or by the standalone Python queue worker in `workers/run_queue.py`.
-- **Index recovery:** The dashboard shows latest ingestion job status, attempts, and error text per document. Owners and admins can queue a retry for failed documents.
-- **Retrieval:** Chat embeds the user question, calls the `match_document_chunks` RPC, streams the OpenAI answer, and stores the conversation and assistant citations.
-- **Conversation history:** The dashboard lists recent property conversations and reloads stored user/assistant messages when a conversation is selected.
-- **Billing:** Stripe checkout is scoped to the active organization, Stripe Customers are mapped to `billing_customers`, the billing portal is available for existing customers, and webhooks reconcile subscription status, price, and period-end metadata.
+| Concern | Choice |
+| --- | --- |
+| Web app and API | Next.js 16 App Router on Vercel (Node runtime) |
+| Auth, Postgres, Storage | Supabase (`@supabase/ssr`, RLS on every table) |
+| Vector search | pgvector HNSW index, `match_document_chunks` RPC |
+| LLM and embeddings | Vercel AI SDK v7 + `@ai-sdk/openai` (`streamText`, tool calls); OpenAI embeddings |
+| Chat UI | assistant-ui (`@assistant-ui/react` + `@assistant-ui/ai-sdk`), shadcn/Tailwind v4 components |
+| PDF text | `unpdf` text layer per page |
+| OCR | Mistral OCR (recommended) or an OpenAI-vision fallback, only for pages without a text layer |
+| Billing | Stripe Checkout, Customer Portal, webhooks |
 
-## Framework Decision
+Everything runs on Vercel functions; there is no separate worker host.
 
-Use LlamaIndex for document-heavy ingestion, parsing, chunking, metadata, and retrieval plumbing. It fits the first wedge because HOA Bud starts as a property document-search product, and the quality of page-aware document processing matters more than multi-step tool orchestration.
+## Request flows
 
-Keep the chat request path intentionally small: one embedding call, one Supabase RPC, and one streaming chat completion. This keeps latency predictable and avoids routing every question through a general agent framework.
+### Upload and indexing
 
-Reserve LangChain/LangGraph for later workflows that actually need stateful multi-step agents, such as violation letter drafting, maintenance escalation, board packet preparation, resident message triage, and human-in-the-loop approvals.
-
-## Target Production Shape
-
-The worker uses LlamaIndex Python because the TypeScript `llamaindex` package currently pulls native `tree-sitter` bindings that failed to compile in this local Node 24 environment. The worker owns:
-
-- PDF parsing and OCR fallback.
-- Page-aware document nodes.
-- Semantic chunking with metadata.
-- Batched embeddings.
-- Inserts into Supabase Postgres + pgvector.
-- Status transitions for `documents.status`.
-
-For production, set `HOABUD_INGESTION_MODE=async`. The preferred deployment is a separate Python worker process running `workers/run_queue.py`, because managed Next.js hosts do not always install Python LlamaIndex dependencies into the Node function runtime. If the web deployment image does include those dependencies, `/api/jobs/ingest` can also claim jobs and run the worker; that route requires `Authorization: Bearer <HOABUD_JOB_SECRET>` or `Authorization: Bearer <CRON_SECRET>`.
-
-The hot chat path should stay simple and fast: direct OpenAI embeddings, direct Supabase RPC retrieval, and streaming model output. LangChain or LangGraph should be introduced later only for multi-step operational workflows such as violation letters, resident routing, maintenance escalation, or board-prep agents.
-
-## Data Model
-
-The initial migration creates:
-
-- `organizations`
-- `profiles`
-- `memberships`
-- `membership_invitations`
-- `properties`
-- `documents`
-- `document_ingestion_jobs`
-- `document_chunks`
-- `conversations`
-- `messages`
-- `faqs`
-- `billing_customers`
-- `billing_events`
-
-Every public table has RLS enabled. Browser clients use the Supabase publishable key only. Server routes use the service role key only after authenticating the user and verifying property membership through the user-scoped Supabase client.
-
-Owners and admins can prepare workspace invitations. Invited users accept from the dashboard only when the pending invitation email matches their authenticated Supabase user email. Owners can update non-owner member roles.
-
-## Verification Gates
-
-Run these before deployment:
-
-```bash
-npm run typecheck
-npm run test
-npm run build
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant API as Next.js API
+  participant S as Supabase Storage
+  participant DB as Postgres
+  B->>API: POST /api/documents (propertyId, name, size)
+  API->>DB: check owner/admin role + plan limit, insert document (uploading)
+  API-->>B: signed upload URL
+  B->>S: upload PDF directly (no 4.5 MB function body limit)
+  B->>API: POST /api/documents/:id/complete
+  API->>DB: document -> processing, enqueue job
+  API-->>B: 202 Accepted
+  Note over API: after(): claim job, download PDF, text layer + OCR,<br/>chunk by page, embed, insert chunks, mark ready
 ```
 
-Then apply the Supabase migration in a staging project and verify:
+- `lib/ingestion/pdf.ts` reads each page's text layer. Pages with almost no text are treated as scanned and sent to OCR (`lib/ingestion/ocr.ts`).
+- `lib/ingestion/chunking.ts` chunks across pages, prefers to end chunks at page breaks, and records `page_start`/`page_end` for citations.
+- `lib/ingestion/jobs.ts` runs a job: claim → parse → embed → replace chunks → `complete_document_ingestion_job`, or `fail_document_ingestion_job` on error.
 
-- A signed-in user can create an organization.
-- The owner can invite another user as `admin` or `member`.
-- The invited user can accept only an invitation addressed to their authenticated email.
-- The organization owner can create a property.
-- The owner can upload a PDF.
-- In async mode, upload returns a queued document without waiting for embeddings.
-- A protected ingestion job run moves the document to `ready` with nonzero chunks.
-- Failed indexing shows an actionable error and can be retried by an owner or admin.
-- A chat answer streams and stores citations.
-- Owners/admins can start Stripe Checkout for their organization.
-- Stripe webhooks update `billing_customers` after checkout and subscription changes.
-- Another user outside the organization cannot read the property, documents, chunks, conversations, or storage objects.
+### Job queue
+
+`document_ingestion_jobs` is a small Postgres queue (migration `20261119000000_ingestion_queue_v2.sql`):
+
+- `claim_document_ingestion_job(worker_id, target_job_id?, lock_timeout_seconds)` uses `FOR UPDATE SKIP LOCKED`. It claims due `pending` jobs, or `running` jobs whose lock is older than the timeout (the function that held it crashed or timed out).
+- `fail_document_ingestion_job` retries with exponential backoff (30s, 60s, ...) up to `max_attempts`, then marks the job `failed` and the document `error`. Permanent errors (missing file, no readable text) skip retries.
+- `complete_document_ingestion_job` marks the job succeeded and the document `ready` in one transaction.
+- All three are executable by `service_role` only.
+
+Uploads start processing immediately in `after()`. `/api/jobs/ingest` (Vercel Cron, bearer `CRON_SECRET`) sweeps retries and stale jobs. The included cron runs daily so it works on the Hobby plan; on Pro, change it to every few minutes.
+
+### Chat
+
+```mermaid
+sequenceDiagram
+  participant UI as assistant-ui Thread
+  participant API as /api/chat
+  participant DB as Postgres
+  participant LLM as OpenAI
+  UI->>API: {propertyId, conversationId, message}
+  API->>DB: authorize, check monthly question limit, load last 12 messages, save user message
+  API->>LLM: streamText (forced first step: searchDocuments tool)
+  LLM->>API: tool call (standalone query)
+  API->>DB: embed query, match_document_chunks (user-scoped client, RLS)
+  API-->>UI: source parts [S1..Sn] (links to /api/documents/:id/view#page=N)
+  LLM-->>UI: streamed answer citing [S1]
+  API->>DB: save assistant message (text, citations, UI parts)
+```
+
+- The client sends only the newest message (`prepareSendMessagesRequest`); the server owns history, so a browser cannot inject fake prior turns.
+- Retrieval is a tool. The first step is forced to call it, so every answer is grounded, and follow-ups ("what about fines?") get a rewritten standalone query.
+- `consumeSseStream` keeps the answer streaming server-side and saves it even if the browser disconnects.
+- Citations are AI SDK `source-url` parts rendered by `components/chat/citation-source.tsx`. The view route checks membership and redirects to a short-lived signed URL; the `#page=N` fragment opens the PDF at the cited page.
+
+## Authorization model
+
+- Browser and user-scoped server clients use the publishable key, so RLS applies.
+- The service-role client (`createSupabaseAdminClient`) is used only after an explicit check in `lib/auth/access.ts` (`getPropertyAccess`, `getOrgRole`, `isManagerRole`) or for trusted background work.
+- Roles: `owner` (everything, changes roles), `admin` (properties, documents, invitations, billing, remove members), `member` (read documents, chat).
+- Conversations are listed per user; RLS lets members read org conversations, but only the owner of a conversation can append to or rename it.
+
+## Plan limits
+
+`lib/billing/entitlements.ts` derives the plan from `billing_customers.status` (`active`/`trialing` = paid) and enforces document and monthly-question limits (env-configurable) in the upload and chat routes.
+
+## Framework decisions
+
+- **AI SDK v7 over LangChain/LangGraph or Pi.** The chat path is one tool loop, which `streamText` handles directly, and assistant-ui's primary integration is the AI SDK. For later multi-step workflows (violation letters, maintenance escalation, human approval), AI SDK v7 provides `ToolLoopAgent`, tool approval policies, and durable `WorkflowAgent`. LangGraph.js is the fallback if a workflow outgrows that. Pi (`@earendil-works/pi-agent-core`) is a capable agent loop, but its assistant-ui adapter targets a long-running coding-agent process, which does not fit Vercel functions.
+- **TypeScript ingestion over the previous Python LlamaIndex worker.** The worker only parsed, chunked, and embedded, and it required a second runtime and host. The pipeline is now about 300 lines of TypeScript that runs in the same deployment.
+- **OCR only where needed.** Born-digital pages use the free text layer; only image-only pages cost OCR. Mistral is recommended (page-indexed, roughly $2–4 per 1,000 pages). The OpenAI fallback works with the existing key but is slower: about 35 seconds for 20 pages locally, so very large scanned documents can approach the 300-second function limit.

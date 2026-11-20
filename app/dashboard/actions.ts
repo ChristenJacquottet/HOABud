@@ -176,6 +176,8 @@ export async function acceptInvitation(formData: FormData) {
   if (!invitationId) backToDashboard("Invitation is required.");
 
   const { user } = await requireContext();
+  // Invitations are matched by email, so the address must be verified.
+  if (!user.email_confirmed_at) backToDashboard("Confirm your email address before accepting invitations.");
   const email = (user.email ?? "").toLowerCase();
   const admin = createSupabaseAdminClient();
   const { data: invitation } = await admin
@@ -279,6 +281,7 @@ export async function retryDocumentIngestion(formData: FormData) {
   if (!documentId) backToDashboard("Document is required.");
 
   const document = await loadManagedDocument(documentId);
+  if (document.status === "uploading") backToDashboard("This upload has not finished.", document.property_id);
   const admin = createSupabaseAdminClient();
 
   const { data: activeJob } = await admin
@@ -298,6 +301,9 @@ export async function retryDocumentIngestion(formData: FormData) {
     documentId: document.id
   });
 
+  if (error?.code === "23505") {
+    backToDashboard("This document is already queued for indexing.", document.property_id);
+  }
   if (error || !job) {
     await admin
       .from("documents")
@@ -319,10 +325,11 @@ export async function deleteDocument(formData: FormData) {
   const document = await loadManagedDocument(documentId);
   const admin = createSupabaseAdminClient();
 
-  await admin.storage.from(DOCUMENTS_BUCKET).remove([document.storage_path]);
-  // Chunks and ingestion jobs cascade with the document row.
+  // Chunks and ingestion jobs cascade with the document row. Delete the row
+  // first so a failure never leaves a document pointing at a missing file.
   const { error } = await admin.from("documents").delete().eq("id", document.id);
   if (error) backToDashboard("Could not delete the document.", document.property_id);
+  await admin.storage.from(DOCUMENTS_BUCKET).remove([document.storage_path]);
 
   revalidatePath("/dashboard");
   backToDashboard("Document deleted.", document.property_id);

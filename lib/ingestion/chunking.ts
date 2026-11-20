@@ -34,9 +34,22 @@ export function estimateTokens(text: string) {
   return Math.ceil(text.length / 4);
 }
 
-/** Length of the next chunk starting at `start`, preferring natural boundaries. */
-function nextChunkLength(text: string, start: number, maxLength: number) {
-  if (text.length - start <= maxLength) return text.length - start;
+/**
+ * Length of the next chunk starting at `start`. Prefers ending at a page break
+ * (keeps page citations tight), then at paragraph/sentence/word boundaries.
+ */
+function nextChunk(
+  text: string,
+  start: number,
+  maxLength: number,
+  pageBreaks: number[] = []
+): { length: number; atPageBreak: boolean } {
+  if (text.length - start <= maxLength) return { length: text.length - start, atPageBreak: false };
+
+  const pageBreak = [...pageBreaks]
+    .reverse()
+    .find((offset) => offset > start + maxLength * 0.4 && offset <= start + maxLength);
+  if (pageBreak !== undefined) return { length: pageBreak - start, atPageBreak: true };
 
   const window = text.slice(start, start + maxLength);
   const boundary = Math.max(
@@ -46,7 +59,7 @@ function nextChunkLength(text: string, start: number, maxLength: number) {
     window.lastIndexOf(" ")
   );
 
-  return boundary > maxLength * 0.5 ? boundary + 1 : maxLength;
+  return { length: boundary > maxLength * 0.5 ? boundary + 1 : maxLength, atPageBreak: false };
 }
 
 /**
@@ -73,6 +86,9 @@ export function chunkPages(pages: PageText[], options: ChunkOptions = {}): TextC
 
   if (!combined) return [];
 
+  // Offsets where a new page begins (the separator before it is whitespace).
+  const pageBreaks = pageStarts.slice(1).map((start) => start.offset);
+
   const pageAt = (offset: number) => {
     let page = pageStarts[0].pageNumber;
     for (const start of pageStarts) {
@@ -86,7 +102,7 @@ export function chunkPages(pages: PageText[], options: ChunkOptions = {}): TextC
   let cursor = 0;
 
   while (cursor < combined.length) {
-    const length = nextChunkLength(combined, cursor, chunkSize);
+    const { length, atPageBreak } = nextChunk(combined, cursor, chunkSize, pageBreaks);
     const raw = combined.slice(cursor, cursor + length);
     const leading = raw.length - raw.trimStart().length;
     const content = raw.trim();
@@ -103,7 +119,8 @@ export function chunkPages(pages: PageText[], options: ChunkOptions = {}): TextC
     }
 
     if (cursor + length >= combined.length) break;
-    cursor += Math.max(length - overlap, 1);
+    // A chunk that ends on a page break needs no overlap: the next page starts fresh.
+    cursor += atPageBreak ? length : Math.max(length - overlap, 1);
   }
 
   return chunks;

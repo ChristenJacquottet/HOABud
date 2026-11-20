@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { getAuthedContext, getOrgRole, isManagerRole } from "@/lib/auth/access";
+import { getEntitlements } from "@/lib/billing/entitlements";
 import { DOCUMENTS_BUCKET, MAX_DOCUMENT_BYTES } from "@/lib/documents/storage";
 import { enqueueIngestionJob, processIngestionJob, processIngestionQueue } from "@/lib/ingestion/jobs";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -53,13 +54,35 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     return NextResponse.json({ error: "PDF must be 20 MB or smaller." }, { status: 400 });
   }
 
-  const { error: updateError } = await admin
+  // Re-check the plan limit against completed documents (this one is still
+  // "uploading", so it is not part of the count).
+  const { count: completedCount } = await admin
+    .from("documents")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", document.org_id)
+    .neq("status", "uploading");
+  const { limits } = await getEntitlements(admin, document.org_id);
+  if ((completedCount ?? 0) >= limits.maxDocuments) {
+    await admin.storage.from(DOCUMENTS_BUCKET).remove([document.storage_path]);
+    await admin.from("documents").delete().eq("id", document.id);
+    return NextResponse.json(
+      { error: `This workspace has reached its ${limits.maxDocuments}-document limit.` },
+      { status: 402 }
+    );
+  }
+
+  // Conditional update: only one concurrent /complete call can move it out of "uploading".
+  const { data: transitioned, error: updateError } = await admin
     .from("documents")
     .update({ status: "processing", size_bytes: sizeBytes, error_message: null })
     .eq("id", document.id)
-    .eq("status", "uploading");
+    .eq("status", "uploading")
+    .select("id");
   if (updateError) {
     return NextResponse.json({ error: "Could not update the document." }, { status: 500 });
+  }
+  if (!transitioned?.length) {
+    return NextResponse.json({ error: "This upload was already completed." }, { status: 409 });
   }
 
   const { data: job, error: jobError } = await enqueueIngestionJob(admin, {

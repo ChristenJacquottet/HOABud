@@ -51,6 +51,11 @@ export async function signUp(formData: FormData) {
     await ensureUserProfile(data.user);
   }
 
+  // With email confirmation disabled, sign-up returns a session immediately.
+  if (data.session) {
+    redirect("/dashboard");
+  }
+
   redirect(
     `/login?message=${encodeURIComponent("Account created. Check your email if confirmation is enabled, then sign in.")}`
   );

@@ -567,7 +567,8 @@ const ComposerAction: FC = () => {
           <ComposerExtra />
         </div>
       ) : (
-        <ComposerAddAttachment />
+        // HOA Bud: chat attachments are not supported; documents are uploaded per property.
+        <span />
       )}
       <div className="flex items-center gap-1.5">
         <AuiIf condition={(s) => s.thread.capabilities.dictation}>

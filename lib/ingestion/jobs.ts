@@ -180,6 +180,31 @@ export async function processIngestionJob(jobId?: string): Promise<IngestionJobR
   return runClaimedJob(admin, job);
 }
 
+/** Uploads that never completed (browser closed, network error) are removed after this. */
+const ABANDONED_UPLOAD_HOURS = 6;
+
+/** Housekeeping for the sweeper: expire dead jobs and remove abandoned uploads. */
+export async function sweepIngestionQueue() {
+  const admin = createSupabaseAdminClient();
+  const { data: expired, error } = await admin.rpc("expire_stale_ingestion_jobs", {});
+  if (error) console.error("[ingestion] could not expire stale jobs", error);
+
+  const cutoff = new Date(Date.now() - ABANDONED_UPLOAD_HOURS * 60 * 60 * 1000).toISOString();
+  const { data: abandoned } = await admin
+    .from("documents")
+    .select("id, storage_path")
+    .eq("status", "uploading")
+    .lt("created_at", cutoff)
+    .limit(100);
+
+  if (abandoned?.length) {
+    await admin.storage.from(DOCUMENTS_BUCKET).remove(abandoned.map((document) => document.storage_path));
+    await admin.from("documents").delete().in("id", abandoned.map((document) => document.id));
+  }
+
+  return { expiredJobs: expired ?? 0, removedUploads: abandoned?.length ?? 0 };
+}
+
 export async function processIngestionQueue(limit: number) {
   const results: IngestionJobResult[] = [];
   for (let index = 0; index < limit; index += 1) {

@@ -44,7 +44,8 @@ export async function getEntitlements(admin: AdminClient, orgId: string): Promis
       .from("documents")
       .select("id", { count: "exact", head: true })
       .eq("org_id", orgId)
-      .neq("status", "uploading"),
+      // In-flight uploads count for an hour so parallel requests can't exceed the limit.
+      .or(`status.neq.uploading,created_at.gt.${new Date(Date.now() - 60 * 60 * 1000).toISOString()}`),
     admin
       .from("messages")
       .select("id", { count: "exact", head: true })

@@ -19,7 +19,7 @@ function statusDetail(document: DocumentRow) {
   if (document.status === "ready") {
     const ocrPages = Number(document.metadata.ocr_pages ?? 0);
     const unreadable = Number(document.metadata.unreadable_pages ?? 0);
-    const parts = [`${document.chunkCount} passages`];
+    const parts = [`${document.chunkCount} ${document.chunkCount === 1 ? "passage" : "passages"}`];
     if (ocrPages) parts.push(`${ocrPages} pages via OCR`);
     if (unreadable) parts.push(`${unreadable} scanned pages skipped (OCR off)`);
     return parts.join(" · ");
@@ -104,14 +104,12 @@ export function DocumentsPanel({
                           </button>
                         </form>
                       ) : null}
-                      {document.status !== "processing" ? (
-                        <form action={deleteDocument}>
-                          <input name="documentId" type="hidden" value={document.id} />
-                          <button className="button ghost" type="submit">
-                            Delete
-                          </button>
-                        </form>
-                      ) : null}
+                      <form action={deleteDocument}>
+                        <input name="documentId" type="hidden" value={document.id} />
+                        <button className="button ghost" type="submit">
+                          Delete
+                        </button>
+                      </form>
                     </div>
                   </td>
                 ) : null}

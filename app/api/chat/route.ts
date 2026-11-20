@@ -1,5 +1,6 @@
 import { openai } from "@ai-sdk/openai";
 import {
+  consumeStream,
   convertToModelMessages,
   createUIMessageStream,
   createUIMessageStreamResponse,
@@ -60,8 +61,13 @@ export async function POST(request: Request) {
   }
 
   const { propertyId, conversationId } = parsed.data;
-  const userMessage = parsed.data.message as unknown as UIMessage;
-  const question = messageText(userMessage);
+  const question = messageText(parsed.data.message as unknown as UIMessage);
+  // Persist and replay only the text: never store client-supplied files or other parts.
+  const userMessage: UIMessage = {
+    id: parsed.data.message.id,
+    role: "user",
+    parts: [{ type: "text", text: question }]
+  };
   if (!question || question.length > 4000) {
     return errorResponse("Questions must be between 1 and 4000 characters.", 400);
   }
@@ -142,7 +148,8 @@ export async function POST(request: Request) {
             supabase: context.supabase,
             orgId: property.org_id,
             propertyId: property.id,
-            query
+            query,
+            matchCount: 6
           });
           const found = toCitations(chunks, citations.length + 1);
           citations.push(...found);
@@ -205,5 +212,10 @@ export async function POST(request: Request) {
     }
   });
 
-  return createUIMessageStreamResponse({ stream });
+  return createUIMessageStreamResponse({
+    stream,
+    // Read a copy of the stream server-side so the answer finishes and is saved
+    // even if the browser disconnects mid-response.
+    consumeSseStream: consumeStream
+  });
 }

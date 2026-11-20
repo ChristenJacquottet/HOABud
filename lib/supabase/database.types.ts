@@ -333,6 +333,9 @@ isOneToOne: false
 "complete_document_ingestion_job":
 { Args: { "document_metadata"?: Json,"final_chunk_count": number,"target_job_id": string }; Returns: undefined
                            },
+"expire_stale_ingestion_jobs":
+{ Args: { "lock_timeout_seconds"?: number }; Returns: number
+                           },
 "fail_document_ingestion_job":
 { Args: { "failure_message": string,"retryable"?: boolean,"target_job_id": string }; Returns: boolean
                            },

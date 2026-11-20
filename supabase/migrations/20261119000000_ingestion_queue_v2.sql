@@ -49,6 +49,7 @@ as $$
         (j.status = 'pending' and j.run_after <= now())
         or (
           j.status = 'running'
+          and j.attempts < j.max_attempts
           and j.locked_at < now() - make_interval(secs => lock_timeout_seconds)
         )
       )
@@ -80,6 +81,39 @@ as $$
     c.max_attempts
   from claimed c
   join public.documents d on d.id = c.document_id;
+$$;
+
+-- Fails jobs whose worker died on their final attempt (e.g. a function
+-- timeout), so they are not reclaimed forever. Returns the number expired.
+create or replace function public.expire_stale_ingestion_jobs(lock_timeout_seconds integer default 900)
+returns integer
+language plpgsql
+set search_path = ''
+as $$
+declare
+  expired integer;
+begin
+  with stale as (
+    update public.document_ingestion_jobs j
+    set
+      status = 'failed',
+      completed_at = now(),
+      locked_by = null,
+      locked_at = null,
+      error_message = coalesce(j.error_message, 'Indexing timed out on every attempt.')
+    where j.status = 'running'
+      and j.attempts >= j.max_attempts
+      and j.locked_at < now() - make_interval(secs => lock_timeout_seconds)
+    returning j.document_id, j.error_message
+  )
+  update public.documents d
+  set status = 'error', error_message = stale.error_message
+  from stale
+  where d.id = stale.document_id;
+
+  get diagnostics expired = row_count;
+  return expired;
+end;
 $$;
 
 -- Marks a job succeeded and the document ready in one transaction.
@@ -177,9 +211,11 @@ $$;
 
 revoke all on function public.claim_document_ingestion_job(text, uuid, integer) from public, anon, authenticated;
 revoke all on function public.complete_document_ingestion_job(uuid, integer, jsonb) from public, anon, authenticated;
+revoke all on function public.expire_stale_ingestion_jobs(integer) from public, anon, authenticated;
 revoke all on function public.fail_document_ingestion_job(uuid, text, boolean) from public, anon, authenticated;
 grant execute on function public.claim_document_ingestion_job(text, uuid, integer) to service_role;
 grant execute on function public.complete_document_ingestion_job(uuid, integer, jsonb) to service_role;
+grant execute on function public.expire_stale_ingestion_jobs(integer) to service_role;
 grant execute on function public.fail_document_ingestion_job(uuid, text, boolean) to service_role;
 
 -- Keep conversation ordering meaningful: any new message bumps the thread.
