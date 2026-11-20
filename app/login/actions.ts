@@ -39,6 +39,7 @@ export async function signIn(formData: FormData) {
 export async function signUp(formData: FormData) {
   const email = getFormValue(formData, "email");
   const password = getFormValue(formData, "password");
+  const next = safeRedirectPath(getFormValue(formData, "next") || "/dashboard");
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.signUp({ email, password });
@@ -53,7 +54,7 @@ export async function signUp(formData: FormData) {
 
   // With email confirmation disabled, sign-up returns a session immediately.
   if (data.session) {
-    redirect("/dashboard");
+    redirect(next);
   }
 
   redirect(

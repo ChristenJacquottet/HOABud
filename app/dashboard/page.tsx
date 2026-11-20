@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Building2, FileText, MessageSquareText, Plus } from "lucide-react";
 import { signOut } from "@/app/login/actions";
 import { BillingPanel } from "@/components/billing-panel";
+import { PendingQuestionCapture } from "@/components/chat/pending-question";
 import { PropertyChat } from "@/components/chat/property-chat";
 import { DocumentsPanel } from "@/components/dashboard/documents-panel";
 import { TeamPanel } from "@/components/dashboard/team-panel";
@@ -17,6 +18,7 @@ type DashboardPageProps = {
     property?: string;
     conversation?: string;
     message?: string;
+    q?: string;
   }>;
 };
 
@@ -64,6 +66,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         ) : null}
 
         {params.message ? <div className="notice">{params.message}</div> : null}
+        <PendingQuestionCapture question={params.q} />
 
         <div className="dashboard-grid">
           <aside className="dashboard-sidebar">

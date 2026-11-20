@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { UIMessage } from "ai";
 import { AssistantRuntimeProvider } from "@assistant-ui/react";
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/ai-sdk";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
+import { takePendingQuestion } from "@/components/chat/pending-question";
 
 type PropertyChatProps = {
   propertyId: string;
@@ -63,6 +64,13 @@ export function PropertyChat({ propertyId, propertyName, conversationId, initial
       router.refresh();
     }
   });
+
+  // Pre-fill a question the visitor typed on the landing page (new chats only).
+  useEffect(() => {
+    if (initialMessages.length) return;
+    const pending = takePendingQuestion();
+    if (pending) runtime.thread.composer.setText(pending);
+  }, [initialMessages.length, runtime]);
 
   const components = useMemo(
     () => ({

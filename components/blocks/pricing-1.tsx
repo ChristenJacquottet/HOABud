@@ -41,7 +41,7 @@ export default function Pricing1() {
     <section
       id="pricing"
       aria-labelledby={id}
-      className="relative w-full bg-neutral-50 py-16 sm:py-20 lg:py-24 dark:bg-neutral-900"
+      className="relative w-full bg-white py-16 sm:py-20 lg:py-24 dark:bg-neutral-950"
     >
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <motion.div {...reveal(0)}>
