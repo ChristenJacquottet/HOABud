@@ -79,6 +79,10 @@ Stripe:
 
 `NEXT_PUBLIC_APP_URL` is used for Stripe redirect URLs.
 
+React Bits Pro (landing page blocks):
+
+- `REACTBITS_LICENSE_KEY`: read by the shadcn CLI for the `@reactbits-pro` / `@reactbits-starter` registries in `components.json`. CLI-only, so never prefix it with `NEXT_PUBLIC_` and don't add it to Vercel. Install a block with `npx shadcn@latest add @reactbits-pro/<block>`.
+
 ## Vercel
 
 1. Set the variables above for Preview and Production. Today only `OPENAI_API_KEY` is set on the `hoa-bud` project.

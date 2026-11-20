@@ -14,7 +14,7 @@ HOA Bud helps community association managers answer questions from their governi
 
 ## Tech stack
 
-Next.js 16 (App Router) · Supabase (Auth, Postgres + pgvector, Storage) · Vercel AI SDK v7 + OpenAI · assistant-ui + shadcn/Tailwind v4 · unpdf + Mistral OCR · Stripe. Everything deploys to Vercel; there is no separate worker.
+Next.js 16 (App Router) · React Bits Pro blocks for the landing page · Supabase (Auth, Postgres + pgvector, Storage) · Vercel AI SDK v7 + OpenAI · assistant-ui + shadcn/Tailwind v4 · unpdf + Mistral OCR · Stripe. Everything deploys to Vercel; there is no separate worker.
 
 ## Getting started
 

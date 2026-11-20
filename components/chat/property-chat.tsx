@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { UIMessage } from "ai";
 import { AssistantRuntimeProvider } from "@assistant-ui/react";
@@ -64,7 +65,16 @@ export function PropertyChat({ propertyId, propertyName, conversationId, initial
   });
 
   const components = useMemo(
-    () => ({ Welcome: () => <Welcome propertyName={propertyName} /> }),
+    () => ({
+      Welcome: () => <Welcome propertyName={propertyName} />,
+      // The only tool is document search; show it in manager terms, not "1 tool call".
+      ToolGroup: () => (
+        <p className="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs">
+          <Search className="size-3.5" aria-hidden="true" />
+          Searched this community&apos;s documents
+        </p>
+      )
+    }),
     [propertyName]
   );
 
