@@ -1,9 +1,9 @@
 {
- "framework": "nextjs",
- "installCommand": "npm install",
- "functions": {
-  "api/**/*.py": {
-   "maxDuration": 30
-  }
- }
+  "framework": "nextjs",
+  "crons": [
+    {
+      "path": "/api/jobs/ingest",
+      "schedule": "*/5 * * * *"
+    }
+  ]
 }

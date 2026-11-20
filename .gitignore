@@ -17,8 +17,6 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
 parts/
 sdist/
 var/
@@ -163,6 +161,12 @@ cython_debug/
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 .vercel
+.agents/
+skills-lock.json
+.playwright-cli/
+tsconfig.tsbuildinfo
+supabase/.temp/
+output/playwright/
 
 # Node dependencies
 node_modules/

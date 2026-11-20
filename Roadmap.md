@@ -1,111 +1,107 @@
 # Roadmap
 
-This document outlines the MVP plan and phases for HOA Bud.
+HOA Bud is now structured as a Next.js SaaS MVP backed by Supabase. The first production wedge is secure HOA document search: managers create a workspace, add properties, upload governing PDFs, and ask grounded questions with citations.
 
-## Architecture Overview
+## Current Architecture
 
 ```mermaid
 flowchart TB
-  subgraph CLIENT ["`Next.js Front-End`"]
-    A["`Login / Sign-Up UI ↔ Supabase Auth`"]
-    B["`Property Dashboard\n– Create/Edit Property\n– Upload Bylaws/FAQs`"]
-    C["`Chat UI\n(Web)`"]
+  subgraph APP ["Next.js App Router"]
+    Landing["Marketing landing page"]
+    Auth["Supabase Auth pages and protected dashboard"]
+    Dashboard["Organization, team, property, document, and chat UI"]
+    ApiUpload["/api/documents/upload"]
+    ApiJobs["/api/jobs/ingest"]
+    ApiChat["/api/chat"]
+    ApiBilling["Stripe checkout and webhook routes"]
   end
 
-  subgraph API ["`FastAPI Back-End`"]
-    D1["`Auth Middleware\n(verifies Supabase JWT)`"]
-    D2["`Properties CRUD\n(name, location, contact)`"]
-    D3["`File Upload & Indexing\n(PDF → chunks → embeddings)`"]
-    D4["`Chat Endpoint\n(contextual chat per property)`"]
-    D5["`Twilio SMS & Voice Webhooks`"]
-    D6["`Stripe Webhooks & Billing API`"]
+  subgraph WORKER ["Python LlamaIndex Worker"]
+    Parser["PDFReader"]
+    Chunker["SentenceSplitter"]
+    Embeddings["OpenAIEmbedding"]
+    QueueRunner["run_queue.py"]
   end
 
-  subgraph SUPABASE
-    E1[(Auth)]
-    E2[(Postgres)]
-    E3[(Storage for PDFs)]
-    E4[(pgvector extension)]
+  subgraph SUPABASE ["Supabase"]
+    SAuth["Auth"]
+    DB["Postgres + pgvector + RLS"]
+    Storage["Private Storage bucket"]
   end
 
-  subgraph EXTERNAL
-    F1[OpenAI API]
-    F2[Twilio SMS/Voice]
-    F3[Stripe Payments]
+  subgraph EXTERNAL ["External Services"]
+    OpenAI["OpenAI"]
+    Stripe["Stripe"]
+    Twilio["Twilio future phase"]
   end
 
-  A -->|login/signup| E1
-  B -->|reads/writes| E2
-  B -->|uploads| E3
-  D1 -->|verifies| E1
-  D2 -->|CRUD| E2
-  D3 -->|store files| E3 & E2
-  D3 -.->|build embeddings\nvia E4| E4
-  D4 -->|queries| E4
-  D4 -->|calls| F1
-  C -->|fetch| D4
-  F2 -->|webhooks| D5
-  D5 -->|calls| D4
-  D6 -->|updates| E2
-  D6 -->|calls| F3
+  Landing --> Auth
+  Auth --> SAuth
+  Dashboard --> DB
+  Dashboard --> Storage
+  ApiUpload --> Storage
+  ApiUpload --> DB
+  ApiJobs --> Storage
+  ApiJobs --> WORKER
+  QueueRunner --> Storage
+  WORKER --> OpenAI
+  WORKER --> DB
+  ApiChat --> OpenAI
+  ApiChat --> DB
+  ApiBilling --> Stripe
+  ApiBilling --> DB
 ```
 
-## Phases
+## Completed MVP Slices
 
-### 1. Project Setup & Core Data Models
-- Initialize Supabase project:
-  - tables: users via Auth, properties, documents, faqs, residents, twilio_numbers
-  - enable pgvector extension for embeddings.
-- Configure local development environment.
+- Next.js App Router and TypeScript foundation.
+- Supabase SSR auth and protected dashboard routing.
+- Organization, property, membership, invitation, and role schema.
+- Owner/admin/member role checks for property creation and team invitations.
+- Private Supabase Storage bucket for PDFs.
+- Postgres `pgvector` document chunk schema and retrieval RPC.
+- Database-backed ingestion job queue with a protected worker endpoint.
+- LlamaIndex Python ingestion worker for PDF parsing, chunking, embeddings, and chunk persistence.
+- Standalone Python queue worker for production ingestion outside the Next.js runtime.
+- Streaming document-grounded chat with citations.
+- Conversation and message persistence.
+- Document indexing status display with failed-job retry.
+- Org-scoped Stripe checkout, billing portal entry point, webhook event persistence, and subscription status sync.
+- Environment and architecture documentation.
 
-### 2. Authentication & Front-End
-- Integrate Supabase Auth in Next.js (`_app.js`).
-- Build login/sign-up pages and protect routes.
-- Create Property Dashboard UI (list/create/edit).
+## Remaining Production Work
 
-### 3. Document Upload & Embedding
-- Extend `/upload` endpoint to accept `property_id`.
-- Store PDFs in Supabase Storage.
-- FastAPI:
-  - load PDFs → split into chunks.
-  - generate embeddings with EmbeddingModel.
-  - upsert into Postgres+pgvector.
+1. Apply migrations to the remote Supabase project and run Supabase database advisors.
+2. Verify a live auth flow with two users:
+   - owner creates organization
+   - owner invites member
+   - invited user accepts
+   - member can read documents and chat
+   - member cannot invite users or create properties
+3. Verify live PDF ingestion with real Supabase Storage, Postgres, and OpenAI credentials.
+4. Verify production async ingestion with the standalone worker host, or with the protected Vercel Cron route only if the deployment image includes Python worker dependencies.
+5. Configure Stripe products, prices, customer portal settings, and production webhook endpoint.
+6. Add observability for API failures, ingestion failures, token usage, latency, and Stripe webhooks.
+7. Add Twilio SMS/voice only after the document-search wedge is stable.
 
-### 4. Web Chat MVP
-- Modify chat endpoint to require `property_id` and Supabase JWT.
-- On each request:
-  - fetch top-k chunks for property.
-  - prepend as system prompt.
-  - call OpenAI.
-- Front-end:
-  - add property selector.
-  - pass `property_id` in `/chat` requests.
+## Verification Gates
 
-### 5. Deploy to Vercel
-- Frontend: deploy Next.js on Vercel.
-- Backend: deploy FastAPI as Vercel Serverless functions.
-- Configure environment variables:
-  - Supabase URL/Key, OpenAI Key, Stripe & Twilio creds.
+Run locally before deployment:
 
-### 6. Twilio SMS & Voice Integration
-- Purchase/assign Twilio numbers per property; store in `twilio_numbers`.
-- Expose `/twilio/sms` and `/twilio/voice` webhooks in FastAPI:
-  - SMS: lookup property by number; call chat logic; respond via TwiML.
-  - Voice: convert speech-to-text (or DTMF); call chat logic; respond via TwiML `<Say>`.
-- Configure Twilio Console webhooks.
+```bash
+npm run typecheck
+npm run test
+npm run build
+npm audit --json
+.venv/bin/pip check
+python3 -m py_compile workers/ingest_document.py workers/run_queue.py
+```
 
-### 7. Stripe Billing
-- Integrate Stripe Billing with Supabase:
-  - Next.js: “Upgrade” page & Stripe Checkout.
-  - FastAPI: handle Stripe webhooks; update subscription status in Supabase.
-- Implement feature gates based on subscription (e.g., property limits).
+Run against staging before production:
 
-### 8. Resident & FAQ Management (Stretch)
-- Build UI/API for managers to add structured FAQs and resident records.
-- Include these data as additional context in chat prompts.
+```bash
+npx supabase db push
+npx supabase db advisors
+```
 
-### 9. Monitoring & Logging
-- Add error monitoring (e.g., Sentry) for production.
-- Log chat usage & costs per property.
-
----
+Then complete the live workflow checks listed above.
