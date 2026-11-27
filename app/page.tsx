@@ -27,7 +27,11 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <LandingMotion>
-      <div className="min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-white">
+      <div
+        className="min-h-screen bg-white font-sans text-neutral-900 antialiased dark:bg-neutral-950 dark:text-white"
+        // Stacked blocks take their natural height instead of a viewport-tall minimum.
+        style={{ "--rb-section-min-h": "0px" } as React.CSSProperties}
+      >
         <Navigation1 />
         <main>
           <Hero15 />

@@ -59,17 +59,15 @@ export default function ProblemBento() {
           </p>
         </Reveal>
 
-        <div className="mt-12 grid grid-cols-1 gap-4 sm:mt-16 md:grid-cols-2 lg:grid-cols-5 lg:gap-6">
-          <Reveal
-            index={1}
-            className="md:col-span-2 lg:col-span-3 lg:row-span-2 lg:min-h-[800px]"
-          >
+        {/* Three equal tiles on desktop; on tablet the chat tile spans the full row. */}
+        <div className="mt-12 grid grid-cols-1 gap-4 sm:mt-16 md:grid-cols-2 lg:grid-cols-3 lg:gap-6">
+          <Reveal index={1} className="md:col-span-2 lg:col-span-1">
             <Bento35 />
           </Reveal>
-          <Reveal index={2} className="lg:col-span-2">
+          <Reveal index={2}>
             <Bento17 />
           </Reveal>
-          <Reveal index={3} className="lg:col-span-2">
+          <Reveal index={3}>
             <Bento25 />
           </Reveal>
         </div>

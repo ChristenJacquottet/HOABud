@@ -12,6 +12,9 @@ const focusRing =
 
 const primary = `inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground no-underline transition-colors duration-200 hover:bg-primary/90 ${focusRing}`;
 
+// Free plan uses the secondary style so the highlighted plan carries the one accent.
+const secondary = `inline-flex h-11 w-full items-center justify-center rounded-lg border border-neutral-200 bg-white px-5 text-sm font-medium text-neutral-900 no-underline transition-colors duration-200 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800 ${focusRing}`;
+
 const reveal = (index: number) => ({
   initial: { opacity: 0, y: 20 },
   whileInView: { opacity: 1, y: 0 },
@@ -89,7 +92,7 @@ export default function Pricing1() {
 
             <div className="flex-1" />
 
-            <a href="/login" className={primary}>
+            <a href="/login" className={secondary}>
               Start free
             </a>
           </motion.div>

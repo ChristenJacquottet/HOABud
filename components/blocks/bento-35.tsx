@@ -241,7 +241,7 @@ export default function Bento35() {
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col gap-3 p-3.5 pb-8 @2xl:grid @2xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] @2xl:gap-5">
-            <div className="hidden min-h-0 flex-col justify-center rounded-lg border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900 @2xl:flex [@container(min-height:520px)]:flex [@container(min-height:520px)]:p-4">
+            <div className="hidden min-h-0 flex-col justify-start rounded-lg border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-800 dark:bg-neutral-900 @2xl:flex [@container(min-height:520px)]:flex [@container(min-height:520px)]:p-4">
               <div className="flex items-center justify-between gap-2 text-[10px] text-neutral-500 dark:text-neutral-400">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <FileText aria-hidden="true" className="h-3 w-3 shrink-0" />

@@ -195,12 +195,6 @@ export function HowItWorks8() {
             Set up a community in a few minutes, then ask about its documents
             whenever a question comes in.
           </p>
-          <a
-            href="/login"
-            className="mt-8 inline-flex h-11 items-center justify-center rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors duration-200 hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-white dark:focus-visible:ring-offset-neutral-950"
-          >
-            Start free
-          </a>
         </motion.div>
 
         <ol className="mt-12 grid list-none grid-cols-1 gap-14 sm:mt-16 lg:grid-cols-3 lg:gap-x-12">
@@ -213,14 +207,15 @@ export function HowItWorks8() {
                   ? "-left-6 w-11"
                   : "-left-6 -right-6";
             return (
-              <motion.li key={step.title} {...reveal(index + 1)} className="min-w-0">
+              <motion.li key={step.title} {...reveal(index + 1)} className="flex min-w-0 flex-col">
                 <div
                   aria-hidden="true"
-                  className="rounded-xl bg-neutral-100 p-4 lg:h-72 dark:bg-neutral-800"
+                  // On mobile the picture follows its step text so it reads as part of that step.
+                  className="order-4 mt-6 rounded-xl bg-neutral-100 p-4 lg:order-none lg:mt-0 lg:h-72 dark:bg-neutral-800"
                 >
                   <Visual />
                 </div>
-                <div className="relative mt-8 flex h-10 items-center">
+                <div className="relative order-1 flex h-10 items-center lg:order-none lg:mt-8">
                   <div
                     aria-hidden="true"
                     className={`absolute top-1/2 hidden h-px -translate-y-1/2 bg-neutral-200 lg:block dark:bg-neutral-800 ${segment}`}
@@ -241,10 +236,10 @@ export function HowItWorks8() {
                     {index + 1}
                   </span>
                 </div>
-                <h3 className="mt-6 text-balance text-lg font-medium text-neutral-900 sm:text-xl dark:text-white">
+                <h3 className="order-2 mt-6 text-balance lg:order-none text-lg font-medium text-neutral-900 sm:text-xl dark:text-white">
                   {step.title}
                 </h3>
-                <p className="mt-3 max-w-sm text-pretty text-sm leading-relaxed text-neutral-600 sm:text-base dark:text-neutral-400">
+                <p className="order-3 mt-3 max-w-sm text-pretty lg:order-none text-sm leading-relaxed text-neutral-600 sm:text-base dark:text-neutral-400">
                   {step.copy}
                 </p>
               </motion.li>
