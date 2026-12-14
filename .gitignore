@@ -184,3 +184,6 @@ api/uploaded_files
 
 # Local env files
 .env*.local
+
+# Review screenshots from research agents (large; keep local)
+docs/research/ux-screens*/

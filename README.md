@@ -28,7 +28,7 @@ cp .env.example .env.local      # add OPENAI_API_KEY
 npm run dev
 ```
 
-Then sign up at http://localhost:3000/login, create a workspace and property, and upload a PDF. `node scripts/make-sample-pdf.mjs ./sample.pdf` generates a small test document.
+Then sign up at http://localhost:3200/signup, create a workspace and community, and upload a PDF. `node scripts/make-sample-pdf.mjs ./sample.pdf` generates a small test document.
 
 Checks:
 

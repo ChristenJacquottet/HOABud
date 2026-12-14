@@ -41,7 +41,7 @@ Supabase's built-in mailer is for testing only (a few emails per hour, to team m
 2. **Authentication → Rate Limits**: raise **Rate limit for sending emails** (the default after enabling custom SMTP is low) to fit your expected sign-ups.
 3. **Authentication → URL Configuration**:
    - **Site URL**: your app URL, e.g. `https://app.yourdomain.com`. The recovery and magic-link templates build their links from it.
-   - **Redirect URLs**: add `https://app.yourdomain.com/auth/callback` (and `http://localhost:3000/auth/callback` for local testing against the hosted project, plus any preview domains such as `https://*-yourteam.vercel.app/auth/callback`).
+   - **Redirect URLs**: add `https://hoabud.com/auth/callback` (and `http://localhost:3200/auth/callback` for local testing against the hosted project, plus any preview domains such as `https://*-yourteam.vercel.app/auth/callback`).
 4. **Authentication → Providers → Email**: keep **Confirm email** on. Invitations require a confirmed email before they can be accepted.
 
 ## 4. Auth email templates
