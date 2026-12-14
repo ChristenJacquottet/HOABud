@@ -74,11 +74,18 @@ Plans and trial:
 
 Stripe:
 
-- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the six recurring price ids `STRIPE_PRICE_BOARD_MONTHLY`, `STRIPE_PRICE_BOARD_ANNUAL`, `STRIPE_PRICE_PORTFOLIO_MONTHLY`, `STRIPE_PRICE_PORTFOLIO_ANNUAL`, `STRIPE_PRICE_FIRM_MONTHLY`, `STRIPE_PRICE_FIRM_ANNUAL`. A plan/interval without a price shows "Available soon"; the webhook maps the billed price back to a plan and stores it on `billing_customers.plan`.
-- Webhook endpoint: `/api/stripe/webhook`. Events: `checkout.session.completed` and `customer.subscription.created`/`updated`/`deleted`
-- Local testing: `stripe listen --forward-to localhost:3000/api/stripe/webhook`
+- Set `STRIPE_SECRET_KEY` to the secret key for the intended Stripe account and mode, and the six recurring price ids for that mode: `STRIPE_PRICE_BOARD_MONTHLY`, `STRIPE_PRICE_BOARD_ANNUAL`, `STRIPE_PRICE_PORTFOLIO_MONTHLY`, `STRIPE_PRICE_PORTFOLIO_ANNUAL`, `STRIPE_PRICE_FIRM_MONTHLY`, `STRIPE_PRICE_FIRM_ANNUAL`. A plan/interval without a price shows "Available soon". The webhook maps the billed price back to a plan and stores it on `billing_customers.plan`. Keep sandbox and live values separate.
+- Register the public `/api/stripe/webhook` endpoint for `checkout.session.completed` and `customer.subscription.created`/`updated`/`deleted`; set `STRIPE_WEBHOOK_SECRET` to that endpoint's signing secret. Configure the account's default Customer Billing Portal as well: the app creates portal sessions without specifying a configuration.
+- For local testing, run `stripe listen --forward-to localhost:3200/api/stripe/webhook` and use the CLI's signing secret locally. It differs from the hosted endpoint's signing secret.
+- Store secrets only in `.env.local` or the appropriate host environment. Use matching sandbox keys, price, and webhook secret together; use separate live-mode values when ready for production.
 
-`NEXT_PUBLIC_APP_URL` is used for Stripe redirect URLs.
+`NEXT_PUBLIC_APP_URL` is the public app origin, without a trailing slash. It is used for Stripe redirects, invitation links, and auth callbacks. For Resend, set server-only `RESEND_API_KEY` and `EMAIL_FROM` on a verified sending domain; see [EMAIL.md](EMAIL.md) for DNS, Supabase Auth SMTP, and templates.
+
+Sentry (optional):
+
+- `NEXT_PUBLIC_SENTRY_DSN`: the project's public DSN. Set it at build time for each environment; leaving it blank disables delivery.
+- `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN`: optional build-time settings for source map uploads. Keep the auth token secret and server-side. Without it, source maps are not uploaded.
+- The SDK captures errors and samples 10% of traces. Structured Sentry logs can be sent explicitly with `Sentry.logger`; existing console output is not automatically forwarded. Session Replay is not enabled. Automatic collection of request bodies, headers, cookies, query values, AI inputs and outputs, database data, and user identity is disabled; review any explicitly logged data before sending it.
 
 React Bits Pro (landing page blocks):
 

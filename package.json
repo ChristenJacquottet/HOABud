@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "next dev --webpack -p 3200",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
@@ -21,6 +21,7 @@
     "@assistant-ui/ai-sdk": "^0.0.19",
     "@assistant-ui/react": "^0.15.37",
     "@assistant-ui/react-markdown": "^0.14.26",
+    "@sentry/nextjs": "^11.27.0",
     "@supabase/ssr": "^0.10.3",
     "@supabase/supabase-js": "^2.106.2",
     "ai": "^7.0.177",
