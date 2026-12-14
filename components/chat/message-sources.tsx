@@ -2,6 +2,7 @@
 
 import { useAuiState } from "@assistant-ui/react";
 import { CitationSource } from "@/components/chat/citation-source";
+import { citedLabels, sourceLabel } from "@/lib/chat/citations";
 
 type SourcePart = { type: "source"; url?: string; title?: string; sourceType?: string };
 
@@ -12,9 +13,20 @@ type SourcePart = { type: "source"; url?: string; title?: string; sourceType?: s
  */
 export function MessageSources() {
   const parts = useAuiState((s) => s.message.parts);
-  const sources = (parts as readonly { type: string }[]).filter(
-    (part): part is SourcePart => part.type === "source"
-  );
+  const all = parts as readonly { type: string; text?: string }[];
+  const text = all.map((part) => (part.type === "text" ? part.text ?? "" : "")).join("\n");
+  // Only list excerpts the answer actually cites ("nothing found" answers cite none),
+  // once per page.
+  const cited = citedLabels(text);
+  const seen = new Set<string>();
+  const sources = all.filter((part): part is SourcePart => {
+    if (part.type !== "source") return false;
+    const source = part as SourcePart;
+    const label = sourceLabel(source.title);
+    if (!label || !cited.has(label) || seen.has(source.url ?? label)) return false;
+    seen.add(source.url ?? label);
+    return true;
+  });
   if (!sources.length) return null;
 
   return (

@@ -20,7 +20,7 @@ test("rejects overlap that is not smaller than the chunk size", () => {
   assert.throws(() => chunkDocumentText("hello", { chunkSize: 100, overlap: 100 }), /greater than overlap/);
 });
 
-test("records the pages each chunk spans", () => {
+test("never merges pages, even short ones, so each citation names one page", () => {
   const chunks = chunkPages(
     [
       { pageNumber: 1, text: pageText(0, 3) },
@@ -29,13 +29,15 @@ test("records the pages each chunk spans", () => {
     ],
     { chunkSize: 2000, overlap: 100 }
   );
-  assert.equal(chunks.length, 1);
-  assert.equal(chunks[0].pageStart, 1);
-  assert.equal(chunks[0].pageEnd, 3);
+  assert.deepEqual(
+    chunks.map((chunk) => [chunk.pageStart, chunk.pageEnd]),
+    [[1, 1], [2, 2], [3, 3]]
+  );
+  assert.ok(chunks[1].content.startsWith("Section 3"));
 });
 
-test("prefers ending chunks on page breaks so citations stay on one page", () => {
-  const pages = [1, 2, 3, 4].map((pageNumber) => ({ pageNumber, text: pageText(pageNumber * 10, 6) }));
+test("splits long pages into several chunks that stay on that page", () => {
+  const pages = [1, 2, 3, 4].map((pageNumber) => ({ pageNumber, text: pageText(pageNumber * 10, 20) }));
   const chunks = chunkPages(pages, { chunkSize: 500, overlap: 120 });
   for (const chunk of chunks) {
     assert.equal(chunk.pageStart, chunk.pageEnd, `chunk ${chunk.chunkIndex} should not span pages`);

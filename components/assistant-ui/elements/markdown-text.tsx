@@ -17,6 +17,9 @@ import { CheckIcon, CopyIcon } from "lucide-react";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { cn } from "@/lib/utils";
+// HOA Bud: inline [S1] citations become clickable markers.
+import { CitationMarker } from "@/components/chat/citation-marker";
+import { CITATION_HREF_PREFIX, linkCitations } from "@/lib/chat/citations";
 
 type MarkdownTextProps = Partial<TextMessagePartProps> & {
   components?: Parameters<typeof memoizeMarkdownComponents>[0];
@@ -63,6 +66,7 @@ const MarkdownTextImpl: FC<MarkdownTextProps> = ({
       className="aui-md"
       components={markdownComponents}
       componentsByLanguage={stableComponentsByLanguage}
+      preprocess={linkCitations}
       defer
     />
   );
@@ -158,8 +162,12 @@ const defaultComponents = memoizeMarkdownComponents({
       {...props}
     />
   ),
-  a: ({ className, ...props }) => (
+  a: ({ className, href, ...props }) =>
+    href?.startsWith(CITATION_HREF_PREFIX) ? (
+      <CitationMarker label={href.slice(CITATION_HREF_PREFIX.length)} />
+    ) : (
     <a
+      href={href}
       className={cn(
         "aui-md-a text-primary hover:text-primary/80 underline underline-offset-2",
         className,

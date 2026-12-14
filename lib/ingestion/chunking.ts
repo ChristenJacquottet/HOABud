@@ -20,8 +20,6 @@ type ChunkOptions = {
 export const DEFAULT_CHUNK_SIZE = 1400;
 export const DEFAULT_CHUNK_OVERLAP = 220;
 
-const PAGE_SEPARATOR = "\n\n";
-
 export function normalizeText(text: string) {
   return text
     .replace(/\r/g, "")
@@ -35,21 +33,11 @@ export function estimateTokens(text: string) {
 }
 
 /**
- * Length of the next chunk starting at `start`. Prefers ending at a page break
- * (keeps page citations tight), then at paragraph/sentence/word boundaries.
+ * Length of the next chunk starting at `start`, ending at a paragraph,
+ * sentence or word boundary when possible.
  */
-function nextChunk(
-  text: string,
-  start: number,
-  maxLength: number,
-  pageBreaks: number[] = []
-): { length: number; atPageBreak: boolean } {
-  if (text.length - start <= maxLength) return { length: text.length - start, atPageBreak: false };
-
-  const pageBreak = [...pageBreaks]
-    .reverse()
-    .find((offset) => offset > start + maxLength * 0.4 && offset <= start + maxLength);
-  if (pageBreak !== undefined) return { length: pageBreak - start, atPageBreak: true };
+function nextChunkLength(text: string, start: number, maxLength: number): number {
+  if (text.length - start <= maxLength) return text.length - start;
 
   const window = text.slice(start, start + maxLength);
   const boundary = Math.max(
@@ -59,12 +47,13 @@ function nextChunk(
     window.lastIndexOf(" ")
   );
 
-  return { length: boundary > maxLength * 0.5 ? boundary + 1 : maxLength, atPageBreak: false };
+  return boundary > maxLength * 0.5 ? boundary + 1 : maxLength;
 }
 
 /**
- * Splits page-tagged text into overlapping chunks and records which pages each
- * chunk spans, so answers can cite page numbers.
+ * Splits page-tagged text into overlapping chunks. Chunks never cross a page
+ * break, so every citation points at the exact page its text came from (a
+ * chunk spanning pages 1-3 used to open page 1 even when the answer was on 2).
  */
 export function chunkPages(pages: PageText[], options: ChunkOptions = {}): TextChunk[] {
   const chunkSize = options.chunkSize ?? DEFAULT_CHUNK_SIZE;
@@ -73,54 +62,29 @@ export function chunkPages(pages: PageText[], options: ChunkOptions = {}): TextC
     throw new Error("chunkSize must be greater than overlap");
   }
 
-  // Concatenate pages while remembering the character offset where each starts.
-  const pageStarts: { offset: number; pageNumber: number }[] = [];
-  let combined = "";
+  const chunks: TextChunk[] = [];
+
   for (const page of pages) {
     const text = normalizeText(page.text);
-    if (!text) continue;
-    if (combined) combined += PAGE_SEPARATOR;
-    pageStarts.push({ offset: combined.length, pageNumber: page.pageNumber });
-    combined += text;
-  }
+    let cursor = 0;
 
-  if (!combined) return [];
+    while (cursor < text.length) {
+      const length = nextChunkLength(text, cursor, chunkSize);
+      const content = text.slice(cursor, cursor + length).trim();
 
-  // Offsets where a new page begins (the separator before it is whitespace).
-  const pageBreaks = pageStarts.slice(1).map((start) => start.offset);
+      if (content) {
+        chunks.push({
+          content,
+          chunkIndex: chunks.length,
+          pageStart: page.pageNumber,
+          pageEnd: page.pageNumber,
+          tokenEstimate: estimateTokens(content)
+        });
+      }
 
-  const pageAt = (offset: number) => {
-    let page = pageStarts[0].pageNumber;
-    for (const start of pageStarts) {
-      if (start.offset > offset) break;
-      page = start.pageNumber;
+      if (cursor + length >= text.length) break;
+      cursor += Math.max(length - overlap, 1);
     }
-    return page;
-  };
-
-  const chunks: TextChunk[] = [];
-  let cursor = 0;
-
-  while (cursor < combined.length) {
-    const { length, atPageBreak } = nextChunk(combined, cursor, chunkSize, pageBreaks);
-    const raw = combined.slice(cursor, cursor + length);
-    const leading = raw.length - raw.trimStart().length;
-    const content = raw.trim();
-
-    if (content) {
-      const start = cursor + leading;
-      chunks.push({
-        content,
-        chunkIndex: chunks.length,
-        pageStart: pageAt(start),
-        pageEnd: pageAt(start + content.length - 1),
-        tokenEstimate: estimateTokens(content)
-      });
-    }
-
-    if (cursor + length >= combined.length) break;
-    // A chunk that ends on a page break needs no overlap: the next page starts fresh.
-    cursor += atPageBreak ? length : Math.max(length - overlap, 1);
   }
 
   return chunks;

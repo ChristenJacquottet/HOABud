@@ -62,7 +62,7 @@ export function DocumentPanelLayout({ children }: { children: ReactNode }) {
       </div>
       {isMobile ? (
         <Sheet open={Boolean(doc)} onOpenChange={(open) => !open && setDoc(null)}>
-          <SheetContent side="bottom" className="h-[85svh] p-0 [&>button]:hidden">
+          <SheetContent side="bottom" className="gap-0 p-0 data-[side=bottom]:h-[85svh] [&>button]:hidden">
             <SheetHeader className="sr-only">
               <SheetTitle>{doc?.title ?? "Document"}</SheetTitle>
             </SheetHeader>
