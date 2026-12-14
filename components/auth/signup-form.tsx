@@ -72,6 +72,17 @@ export function SignupForm({ next, loginHref }: { next: string; loginHref: strin
       <SubmitButton className="mt-1 w-full" pending={pending} pendingLabel="Creating account…">
         Create account
       </SubmitButton>
+      <p className="text-center text-xs text-muted-foreground">
+        By creating an account you agree to the{" "}
+        <Link href="/terms" className="underline underline-offset-2 hover:text-foreground">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-foreground">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </form>
   );
 }

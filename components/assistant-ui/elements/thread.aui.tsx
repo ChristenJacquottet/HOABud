@@ -546,6 +546,10 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
           <ComposerAction />
         </div>
       </ComposerPrimitive.AttachmentDropzone>
+      {/* HOA Bud: answers are informational; users verify against the cited page. */}
+      <p className="aui-composer-disclaimer text-muted-foreground/80 mt-2 px-2 text-center text-[0.7rem] leading-4">
+        Informational only. Verify against the cited page; not legal advice.
+      </p>
     </ComposerPrimitive.Root>
   );
 };

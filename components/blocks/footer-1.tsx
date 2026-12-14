@@ -20,10 +20,10 @@ const footerCards = [
   {
     title: "Product",
     links: [
-      { text: "Features", href: "#features" },
-      { text: "How it works", href: "#how-it-works" },
-      { text: "Pricing", href: "#pricing" },
-      { text: "FAQ", href: "#faq" },
+      { text: "Features", href: "/#features" },
+      { text: "How it works", href: "/#how-it-works" },
+      { text: "Pricing", href: "/#pricing" },
+      { text: "FAQ", href: "/#faq" },
     ],
   },
   {
@@ -33,6 +33,14 @@ const footerCards = [
       { text: "Start free trial", href: "/signup" },
     ],
   },
+  {
+    title: "Legal",
+    links: [
+      { text: "Terms of Service", href: "/terms" },
+      { text: "Privacy Policy", href: "/privacy" },
+      { text: "Contact", href: "mailto:hello@hoabud.com" },
+    ],
+  },
 ];
 
 export default function Footer1() {
@@ -40,10 +48,10 @@ export default function Footer1() {
     <footer className="relative w-full overflow-hidden bg-white py-16 sm:py-20 lg:py-24 dark:bg-neutral-950">
       <div className="mx-auto w-full max-w-[1280px] px-4 sm:px-6 lg:px-8">
         <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr]">
             <motion.div
               {...reveal(0)}
-              className="mb-6 flex flex-col justify-between space-y-6 md:col-span-2 lg:col-span-1 lg:mb-0 lg:pr-8"
+              className="mb-6 flex flex-col justify-between space-y-6 md:col-span-3 lg:col-span-1 lg:mb-0 lg:pr-8"
             >
               <Logo />
 

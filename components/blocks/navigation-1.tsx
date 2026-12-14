@@ -13,11 +13,11 @@ const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-neutral-950";
 
 const links = [
-  { name: "Features", href: "#features" },
-  { name: "How it works", href: "#how-it-works" },
-  { name: "Compare", href: "#compare" },
-  { name: "Pricing", href: "#pricing" },
-  { name: "FAQ", href: "#faq" }
+  { name: "Features", href: "/#features" },
+  { name: "How it works", href: "/#how-it-works" },
+  { name: "Compare", href: "/#compare" },
+  { name: "Pricing", href: "/#pricing" },
+  { name: "FAQ", href: "/#faq" }
 ];
 
 export default function Navigation1() {
