@@ -24,7 +24,13 @@ test(".env.example documents the required keys", () => {
     "CRON_SECRET",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
-    "STRIPE_PRICE_ID_STARTER"
+    "STRIPE_PRICE_BOARD_MONTHLY",
+    "STRIPE_PRICE_BOARD_ANNUAL",
+    "STRIPE_PRICE_PORTFOLIO_MONTHLY",
+    "STRIPE_PRICE_PORTFOLIO_ANNUAL",
+    "STRIPE_PRICE_FIRM_MONTHLY",
+    "STRIPE_PRICE_FIRM_ANNUAL",
+    "HOABUD_TRIAL_DAYS"
   ]) {
     assert.ok(entries.has(key), `missing ${key}`);
   }

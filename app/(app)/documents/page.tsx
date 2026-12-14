@@ -8,7 +8,7 @@ import { isProcessingStatus, type LibraryDocument } from "@/components/documents
 import { Dropzone, UploadButton, UploadQueue } from "@/components/documents/upload-controls";
 import { DocumentUploadProvider } from "@/components/documents/upload-provider";
 import { getAppContext } from "@/lib/app/context";
-import { getEntitlements, planLimits } from "@/lib/billing/entitlements";
+import { getEntitlements } from "@/lib/billing/entitlements";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Documents · HOA Bud" };
@@ -100,7 +100,7 @@ export default async function DocumentsPage() {
     getEntitlements(createSupabaseAdminClient(), workspace.id)
   ]);
 
-  const atLimit = entitlements.usage.documents >= entitlements.limits.maxDocuments;
+  const atLimit = entitlements.readOnly || entitlements.usage.documents >= entitlements.limits.documents;
   const processing = documents.some((document) => isProcessingStatus(document.status));
 
   const title = (
@@ -122,12 +122,11 @@ export default async function DocumentsPage() {
 
   const usage = (
     <PlanUsage
-      planName={entitlements.plan === "paid" ? "Starter" : "Free"}
+      planName={entitlements.planName}
       used={entitlements.usage.documents}
-      limit={entitlements.limits.maxDocuments}
+      limit={entitlements.limits.documents}
       workspaceName={workspace.name}
-      isFreePlan={entitlements.plan === "free"}
-      upgradeLimit={planLimits("paid").maxDocuments}
+      readOnly={entitlements.readOnly}
       canManage={canManage}
     />
   );

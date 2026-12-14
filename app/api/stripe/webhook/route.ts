@@ -1,7 +1,8 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
-import { env } from "@/lib/env";
+import { env, stripePriceCatalog } from "@/lib/env";
+import { isPlanId, planForPriceId } from "@/lib/billing/plans";
 import {
   createStripeClient,
   stripeId,
@@ -74,12 +75,24 @@ async function syncSubscription({
     return;
   }
 
+  // The plan comes from the price actually billed, not from client-supplied metadata.
+  const priceId = subscriptionPriceId(subscription);
+  const priced = planForPriceId(priceId, stripePriceCatalog());
+  const { data: existing } = await admin
+    .from("billing_customers")
+    .select("plan, billing_interval")
+    .eq("org_id", orgId)
+    .maybeSingle();
+
   const { error } = await admin.from("billing_customers").upsert(
     {
       org_id: orgId,
       stripe_customer_id: customerId,
       stripe_subscription_id: subscription.id,
-      stripe_price_id: subscriptionPriceId(subscription),
+      stripe_price_id: priceId,
+      // Unknown prices keep the stored plan (e.g. a manually set "scale").
+      plan: priced?.plan ?? (isPlanId(existing?.plan) ? existing.plan : null),
+      billing_interval: priced?.interval ?? existing?.billing_interval ?? null,
       status: subscription.status,
       current_period_end: subscriptionPeriodEnd(subscription)
     },

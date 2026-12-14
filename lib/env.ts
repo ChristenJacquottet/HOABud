@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import type { PriceCatalog } from "@/lib/billing/plans";
 
 const optionalString = z.string().min(1).optional();
 const positiveInt = (fallback: number) => z.coerce.number().int().positive().default(fallback);
@@ -25,15 +26,18 @@ const serverEnvSchema = z.object({
   HOABUD_CHUNK_SIZE: positiveInt(1400),
   HOABUD_CHUNK_OVERLAP: positiveInt(220),
 
-  HOABUD_FREE_MAX_DOCUMENTS: positiveInt(5),
-  HOABUD_FREE_MONTHLY_QUESTIONS: positiveInt(50),
-  HOABUD_PAID_MAX_DOCUMENTS: positiveInt(500),
-  HOABUD_PAID_MONTHLY_QUESTIONS: positiveInt(5000),
+  // Plan limits live in lib/billing/plans.ts; only the trial length is configurable.
+  HOABUD_TRIAL_DAYS: positiveInt(14),
 
   NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
-  STRIPE_PRICE_ID_STARTER: optionalString
+  STRIPE_PRICE_BOARD_MONTHLY: optionalString,
+  STRIPE_PRICE_BOARD_ANNUAL: optionalString,
+  STRIPE_PRICE_PORTFOLIO_MONTHLY: optionalString,
+  STRIPE_PRICE_PORTFOLIO_ANNUAL: optionalString,
+  STRIPE_PRICE_FIRM_MONTHLY: optionalString,
+  STRIPE_PRICE_FIRM_ANNUAL: optionalString
 });
 
 const blankToUndefined = (value: string | undefined) => (value === "" ? undefined : value);
@@ -57,22 +61,37 @@ export const env = serverEnvSchema.parse({
   CRON_SECRET: blankToUndefined(process.env.CRON_SECRET),
   HOABUD_CHUNK_SIZE: blankToUndefined(process.env.HOABUD_CHUNK_SIZE),
   HOABUD_CHUNK_OVERLAP: blankToUndefined(process.env.HOABUD_CHUNK_OVERLAP),
-  HOABUD_FREE_MAX_DOCUMENTS: blankToUndefined(process.env.HOABUD_FREE_MAX_DOCUMENTS),
-  HOABUD_FREE_MONTHLY_QUESTIONS: blankToUndefined(process.env.HOABUD_FREE_MONTHLY_QUESTIONS),
-  HOABUD_PAID_MAX_DOCUMENTS: blankToUndefined(process.env.HOABUD_PAID_MAX_DOCUMENTS),
-  HOABUD_PAID_MONTHLY_QUESTIONS: blankToUndefined(process.env.HOABUD_PAID_MONTHLY_QUESTIONS),
+  HOABUD_TRIAL_DAYS: blankToUndefined(process.env.HOABUD_TRIAL_DAYS),
   NEXT_PUBLIC_APP_URL: blankToUndefined(process.env.NEXT_PUBLIC_APP_URL),
   STRIPE_SECRET_KEY: blankToUndefined(process.env.STRIPE_SECRET_KEY),
   STRIPE_WEBHOOK_SECRET: blankToUndefined(process.env.STRIPE_WEBHOOK_SECRET),
-  STRIPE_PRICE_ID_STARTER: blankToUndefined(process.env.STRIPE_PRICE_ID_STARTER)
+  STRIPE_PRICE_BOARD_MONTHLY: blankToUndefined(process.env.STRIPE_PRICE_BOARD_MONTHLY),
+  STRIPE_PRICE_BOARD_ANNUAL: blankToUndefined(process.env.STRIPE_PRICE_BOARD_ANNUAL),
+  STRIPE_PRICE_PORTFOLIO_MONTHLY: blankToUndefined(process.env.STRIPE_PRICE_PORTFOLIO_MONTHLY),
+  STRIPE_PRICE_PORTFOLIO_ANNUAL: blankToUndefined(process.env.STRIPE_PRICE_PORTFOLIO_ANNUAL),
+  STRIPE_PRICE_FIRM_MONTHLY: blankToUndefined(process.env.STRIPE_PRICE_FIRM_MONTHLY),
+  STRIPE_PRICE_FIRM_ANNUAL: blankToUndefined(process.env.STRIPE_PRICE_FIRM_ANNUAL)
 });
 
 export function hasSupabaseConfig() {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }
 
+/** Stripe price ids per self-serve plan and interval. */
+export function stripePriceCatalog(): PriceCatalog {
+  return {
+    board: { month: env.STRIPE_PRICE_BOARD_MONTHLY, year: env.STRIPE_PRICE_BOARD_ANNUAL },
+    portfolio: { month: env.STRIPE_PRICE_PORTFOLIO_MONTHLY, year: env.STRIPE_PRICE_PORTFOLIO_ANNUAL },
+    firm: { month: env.STRIPE_PRICE_FIRM_MONTHLY, year: env.STRIPE_PRICE_FIRM_ANNUAL }
+  };
+}
+
+/** Checkout needs the secret key and at least one configured price. */
 export function hasStripeConfig() {
-  return Boolean(env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_ID_STARTER);
+  const catalog = stripePriceCatalog();
+  return Boolean(
+    env.STRIPE_SECRET_KEY && Object.values(catalog).some((prices) => prices?.month || prices?.year)
+  );
 }
 
 export function requireSupabaseConfig() {

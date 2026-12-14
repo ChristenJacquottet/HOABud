@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { env } from "@/lib/env";
+import { env, hasStripeConfig, stripePriceCatalog } from "@/lib/env";
+import { isBillingInterval, isPaidPlanId } from "@/lib/billing/plans";
 import { createStripeClient, isProvisionedBillingStatus } from "@/lib/billing/stripe";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
 const requestSchema = z.object({
-  orgId: z.string().uuid()
+  orgId: z.string().uuid(),
+  plan: z.string().refine(isPaidPlanId, "Choose the Board, Portfolio or Firm plan."),
+  interval: z.string().refine(isBillingInterval, "Choose monthly or annual billing.")
 });
 
 type RawMembership = {
@@ -31,7 +34,7 @@ function normalizeOrganization(organizations: RawMembership["organizations"]) {
 }
 
 export async function POST(request: Request) {
-  if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID_STARTER) {
+  if (!hasStripeConfig()) {
     return NextResponse.json(
       { error: "Stripe billing is not configured yet." },
       { status: 503 }
@@ -40,7 +43,20 @@ export async function POST(request: Request) {
 
   const payload = requestSchema.safeParse(await request.json().catch(() => null));
   if (!payload.success) {
-    return NextResponse.json({ error: "Organization is required." }, { status: 400 });
+    return NextResponse.json(
+      { error: payload.error.issues[0]?.message ?? "Workspace, plan and billing interval are required." },
+      { status: 400 }
+    );
+  }
+
+  const plan = payload.data.plan;
+  const interval = payload.data.interval;
+  if (!isPaidPlanId(plan) || !isBillingInterval(interval)) {
+    return NextResponse.json({ error: "Unknown plan." }, { status: 400 });
+  }
+  const priceId = stripePriceCatalog()[plan]?.[interval];
+  if (!priceId) {
+    return NextResponse.json({ error: "That plan isn't available for checkout yet." }, { status: 503 });
   }
 
   const supabase = await createSupabaseServerClient();
@@ -107,17 +123,20 @@ export async function POST(request: Request) {
     mode: "subscription",
     customer: customerId,
     client_reference_id: payload.data.orgId,
-    line_items: [{ price: env.STRIPE_PRICE_ID_STARTER, quantity: 1 }],
+    line_items: [{ price: priceId, quantity: 1 }],
     allow_promotion_codes: true,
     success_url: `${env.NEXT_PUBLIC_APP_URL}/settings?tab=billing&billing=success`,
     cancel_url: `${env.NEXT_PUBLIC_APP_URL}/settings?tab=billing&billing=cancelled`,
     metadata: {
       org_id: payload.data.orgId,
-      user_id: user.id
+      user_id: user.id,
+      plan,
+      interval
     },
     subscription_data: {
       metadata: {
-        org_id: payload.data.orgId
+        org_id: payload.data.orgId,
+        plan
       }
     }
   });

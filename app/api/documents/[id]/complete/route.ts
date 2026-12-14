@@ -1,6 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { getAuthedContext, getOrgRole, isManagerRole } from "@/lib/auth/access";
-import { getEntitlements } from "@/lib/billing/entitlements";
+import { checkAllowance } from "@/lib/billing/entitlements";
 import { DOCUMENTS_BUCKET, MAX_DOCUMENT_BYTES } from "@/lib/documents/storage";
 import { enqueueIngestionJob, processIngestionJob, processIngestionQueue } from "@/lib/ingestion/jobs";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -61,14 +61,13 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
     .select("id", { count: "exact", head: true })
     .eq("org_id", document.org_id)
     .neq("status", "uploading");
-  const { limits } = await getEntitlements(admin, document.org_id);
-  if ((completedCount ?? 0) >= limits.maxDocuments) {
+  const allowance = await checkAllowance(admin, document.org_id, "documents", {
+    usageOverride: { documents: completedCount ?? 0 }
+  });
+  if (!allowance.ok) {
     await admin.storage.from(DOCUMENTS_BUCKET).remove([document.storage_path]);
     await admin.from("documents").delete().eq("id", document.id);
-    return NextResponse.json(
-      { error: `This workspace has reached its ${limits.maxDocuments}-document limit.` },
-      { status: 402 }
-    );
+    return NextResponse.json({ error: allowance.reason }, { status: 402 });
   }
 
   // Conditional update: only one concurrent /complete call can move it out of "uploading".

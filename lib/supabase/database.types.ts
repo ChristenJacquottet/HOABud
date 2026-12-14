@@ -25,14 +25,14 @@ export type Database = {
           Tables: {
             "billing_customers": {
                   Row: {
-                    "created_at": string,"current_period_end": string | null,"org_id": string,"status": string,"stripe_customer_id": string | null,"stripe_price_id": string | null,"stripe_subscription_id": string | null,"updated_at": string
+                    "billing_interval": string | null,"created_at": string,"current_period_end": string | null,"org_id": string,"plan": string | null,"status": string,"stripe_customer_id": string | null,"stripe_price_id": string | null,"stripe_subscription_id": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"current_period_end"?: string | null,"org_id": string,"status"?: string,"stripe_customer_id"?: string | null,"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string
+                    "billing_interval"?: string | null,"created_at"?: string,"current_period_end"?: string | null,"org_id": string,"plan"?: string | null,"status"?: string,"stripe_customer_id"?: string | null,"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"current_period_end"?: string | null,"org_id"?: string,"status"?: string,"stripe_customer_id"?: string | null,"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string
+                    "billing_interval"?: string | null,"created_at"?: string,"current_period_end"?: string | null,"org_id"?: string,"plan"?: string | null,"status"?: string,"stripe_customer_id"?: string | null,"stripe_price_id"?: string | null,"stripe_subscription_id"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
                     {

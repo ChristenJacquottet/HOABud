@@ -12,6 +12,7 @@ import {
   type OrgRole
 } from "@/lib/auth/access";
 import { COMMUNITY_COOKIE, WORKSPACE_COOKIE } from "@/lib/app/context";
+import { checkAllowance } from "@/lib/billing/entitlements";
 import { sendInvitationEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -117,6 +118,9 @@ export async function createProperty(input: {
   if (!context) return { ok: false, error: FORBIDDEN };
 
   const admin = createSupabaseAdminClient();
+  const allowance = await checkAllowance(admin, orgId, "communities");
+  if (!allowance.ok) return { ok: false, error: allowance.reason };
+
   const { data: property, error } = await admin
     .from("properties")
     .insert({
@@ -169,6 +173,12 @@ async function setPropertyStatus(propertyId: string, status: "active" | "archive
   if (!context) return { ok: false, error: FORBIDDEN };
 
   const admin = createSupabaseAdminClient();
+  if (status === "active") {
+    // Restoring makes the community count toward the plan again.
+    const allowance = await checkAllowance(admin, context.property.org_id, "communities");
+    if (!allowance.ok) return { ok: false, error: allowance.reason };
+  }
+
   const { error } = await admin
     .from("properties")
     .update({ status, updated_at: new Date().toISOString() })
@@ -240,6 +250,18 @@ export async function inviteMember(input: {
       .maybeSingle();
     if (existingMember) return { ok: false, error: `${email} is already a member of this workspace.` };
   }
+
+  // Re-sending a pending invitation doesn't take another seat.
+  const { count: pendingForEmail } = await admin
+    .from("membership_invitations")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", orgId)
+    .eq("email", email)
+    .is("accepted_at", null)
+    .is("revoked_at", null)
+    .gt("expires_at", new Date().toISOString());
+  const allowance = await checkAllowance(admin, orgId, "seats", { adding: pendingForEmail ? 0 : 1 });
+  if (!allowance.ok) return { ok: false, error: allowance.reason };
 
   const invitation = {
     org_id: orgId,

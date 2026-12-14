@@ -1,8 +1,8 @@
 import "server-only";
 import type { OrgRole } from "@/lib/auth/access";
-import { getEntitlements, planLimits } from "@/lib/billing/entitlements";
-import { isProvisionedBillingStatus } from "@/lib/billing/stripe";
-import { env, hasStripeConfig } from "@/lib/env";
+import { getEntitlements } from "@/lib/billing/entitlements";
+import { isBillingInterval, PAID_PLAN_IDS, type BillingInterval, type PaidPlanId } from "@/lib/billing/plans";
+import { env, hasStripeConfig, stripePriceCatalog } from "@/lib/env";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 import type {
   SettingsBilling,
@@ -43,7 +43,7 @@ export async function loadSettingsData(orgId: string) {
       .order("created_at", { ascending: false }),
     admin
       .from("billing_customers")
-      .select("status, stripe_customer_id, current_period_end")
+      .select("status, stripe_customer_id, current_period_end, billing_interval")
       .eq("org_id", orgId)
       .maybeSingle(),
     getEntitlements(admin, orgId)
@@ -82,16 +82,26 @@ export async function loadSettingsData(orgId: string) {
   }));
 
   const billingRow = billingResult.data;
+  const { access } = entitlements;
+  const catalog = stripePriceCatalog();
+  const checkoutAvailable = Object.fromEntries(
+    PAID_PLAN_IDS.map((plan) => [plan, { month: Boolean(catalog[plan]?.month), year: Boolean(catalog[plan]?.year) }])
+  ) as Record<PaidPlanId, Record<BillingInterval, boolean>>;
+
   const billing: SettingsBilling = {
-    plan: entitlements.plan,
+    state: access.kind,
+    planId: access.kind === "subscribed" ? access.plan : null,
+    planName: entitlements.planName,
+    interval: isBillingInterval(billingRow?.billing_interval) ? billingRow.billing_interval : null,
     status: entitlements.billingStatus,
-    active: isProvisionedBillingStatus(entitlements.billingStatus),
+    trialDaysLeft: access.kind === "trial" ? access.daysLeft : null,
+    trialEndsAt: access.kind === "subscribed" ? null : formatDate(access.trialEndsAt.toISOString()),
     hasStripeCustomer: Boolean(billingRow?.stripe_customer_id),
     currentPeriodEnd: formatDate(billingRow?.current_period_end),
     stripeConfigured: hasStripeConfig(),
+    checkoutAvailable,
     usage: entitlements.usage,
-    limits: entitlements.limits,
-    plans: { free: planLimits("free"), starter: planLimits("paid") }
+    limits: entitlements.limits
   };
 
   return { communities, members: team, invitations, billing };

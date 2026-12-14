@@ -66,14 +66,15 @@ Background sweeper:
 - `HOABUD_JOB_SECRET`: alternative secret for another scheduler
 - `HOABUD_CHUNK_SIZE` (1400), `HOABUD_CHUNK_OVERLAP` (220)
 
-Plan limits:
+Plans and trial:
 
-- `HOABUD_FREE_MAX_DOCUMENTS` (5), `HOABUD_FREE_MONTHLY_QUESTIONS` (50)
-- `HOABUD_PAID_MAX_DOCUMENTS` (500), `HOABUD_PAID_MONTHLY_QUESTIONS` (5000)
+- Plans, prices and limits are defined in `lib/billing/plans.ts`: Board ($49/mo, 1 community, 5 seats, 25 PDFs, 250 questions/mo), Portfolio ($149/mo, 15 / 5 / 250 / 2,000), Firm ($399/mo, 50 / 15 / 800 / 6,000) and Scale (from $699/mo, invoiced manually). Annual prices are 10× monthly.
+- `HOABUD_TRIAL_DAYS` (14): every workspace gets a no-card trial from its creation date with 5 communities, 5 seats, 50 PDFs and 150 questions in total. When it ends without an active subscription the workspace is read-only (no new questions, uploads, communities or invites).
+- Scale customers: set `billing_customers.status = 'active'` and `plan = 'scale'` for the workspace (no Stripe checkout).
 
 Stripe:
 
-- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID_STARTER`
+- `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the six recurring price ids `STRIPE_PRICE_BOARD_MONTHLY`, `STRIPE_PRICE_BOARD_ANNUAL`, `STRIPE_PRICE_PORTFOLIO_MONTHLY`, `STRIPE_PRICE_PORTFOLIO_ANNUAL`, `STRIPE_PRICE_FIRM_MONTHLY`, `STRIPE_PRICE_FIRM_ANNUAL`. A plan/interval without a price shows "Available soon"; the webhook maps the billed price back to a plan and stores it on `billing_customers.plan`.
 - Webhook endpoint: `/api/stripe/webhook`. Events: `checkout.session.completed` and `customer.subscription.created`/`updated`/`deleted`
 - Local testing: `stripe listen --forward-to localhost:3000/api/stripe/webhook`
 

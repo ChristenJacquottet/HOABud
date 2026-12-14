@@ -21,7 +21,7 @@ const examples = [
   "Do fences need architectural approval?"
 ];
 
-const facts = ["Free for up to 5 documents", "No credit card", "Scanned PDFs supported"];
+const facts = ["14-day free trial", "No credit card", "Scanned PDFs supported"];
 
 export function Hero15() {
   const router = useRouter();
@@ -38,7 +38,7 @@ export function Hero15() {
     event.preventDefault();
     const question = query.trim();
     const next = question ? `/chat?q=${encodeURIComponent(question.slice(0, 300))}` : "/chat";
-    router.push(`/login?next=${encodeURIComponent(next)}`);
+    router.push(`/signup?next=${encodeURIComponent(next)}`);
   };
 
   return (
@@ -108,16 +108,16 @@ export function Hero15() {
               ))}
             </div>
             <p className="mt-3 text-xs text-neutral-500 dark:text-neutral-400">
-              You&apos;ll create a free workspace and upload your documents first; your question will be waiting.
+              You&apos;ll start a 14-day free trial and upload your documents first; your question will be waiting.
             </p>
           </motion.form>
 
           <motion.div {...rise(0.36)} className="mt-8 flex flex-col items-center gap-5">
             <a
-              href="/login"
+              href="/signup"
               className={`inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground no-underline transition-[background-color,transform] duration-200 hover:bg-primary/90 active:scale-[0.98] ${focusRing}`}
             >
-              Start free
+              Start 14-day free trial
             </a>
             <ul className="flex flex-col gap-2 text-sm text-neutral-600 sm:flex-row sm:gap-6 dark:text-neutral-400">
               {facts.map((fact) => (

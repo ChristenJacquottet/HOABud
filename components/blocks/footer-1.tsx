@@ -30,7 +30,7 @@ const footerCards = [
     title: "Account",
     links: [
       { text: "Sign in", href: "/login" },
-      { text: "Start free", href: "/login" },
+      { text: "Start free trial", href: "/signup" },
     ],
   },
 ];

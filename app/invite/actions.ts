@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getAuthedContext } from "@/lib/auth/access";
+import { checkAllowance } from "@/lib/billing/entitlements";
 import { COMMUNITY_COOKIE, WORKSPACE_COOKIE } from "@/lib/app/context";
 import { ensureUserProfile } from "@/lib/profiles";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
@@ -46,6 +47,14 @@ export async function acceptInvitation(invitationId: string): Promise<ActionResu
   }
   if (new Date(invitation.expires_at).getTime() < Date.now()) {
     return { ok: false, error: "This invitation has expired. Ask for a new one." };
+  }
+
+  // The pending invitation already holds a seat, so joining adds none; this only
+  // fails if the plan shrank below the team size. A workspace whose trial ended
+  // stays read-only, but invited teammates can still join to view it.
+  const allowance = await checkAllowance(admin, invitation.org_id, "seats", { adding: 0 });
+  if (!allowance.ok && !allowance.trialEnded) {
+    return { ok: false, error: "This workspace has no free seats. Ask an admin to upgrade the plan." };
   }
 
   const { error: memberError } = await admin

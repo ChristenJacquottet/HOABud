@@ -24,7 +24,12 @@ const faqs = [
   {
     question: "Do I need a credit card?",
     answer:
-      "No. The Free plan includes up to 5 documents and 50 questions per month with no credit card. You only add payment details if you upgrade to Starter from the dashboard.",
+      "Not to start. Every workspace gets a 14-day free trial with 5 communities, 50 PDFs and 150 questions, no card required. Choose a plan when you're ready: Board ($49/month), Portfolio ($149/month) or Firm ($399/month), or save two months with annual billing. If the trial ends first, everything you uploaded stays readable until you pick a plan.",
+  },
+  {
+    question: "How is pricing calculated?",
+    answer:
+      "By the number of communities you manage, not by door or unit. Documents and questions are pooled across your workspace. Larger firms with more than 50 communities can contact us about the Scale plan.",
   },
   {
     question: "What documents can I upload?",

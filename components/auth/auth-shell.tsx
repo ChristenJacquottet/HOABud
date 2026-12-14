@@ -87,7 +87,7 @@ function AuthAside() {
         </ul>
       </div>
 
-      <p className="relative text-xs text-muted-foreground">Free plan: 5 documents and 50 questions a month. No card.</p>
+      <p className="relative text-xs text-muted-foreground">14-day free trial: 5 communities, 50 PDFs, 150 questions. No card.</p>
     </aside>
   );
 }

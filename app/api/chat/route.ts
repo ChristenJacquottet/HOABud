@@ -41,8 +41,9 @@ const requestSchema = z.object({
   })
 });
 
+/** Plain text: the chat transport shows the response body as the error message. */
 function errorResponse(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status });
+  return new NextResponse(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
 export async function POST(request: Request) {

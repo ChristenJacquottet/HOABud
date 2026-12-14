@@ -9,6 +9,7 @@ import { COMMUNITY_COOKIE, WORKSPACE_COOKIE } from "@/lib/app/context";
 import { ensureUserProfile } from "@/lib/profiles";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/app/invite/actions";
+import { checkAllowance } from "@/lib/billing/entitlements";
 
 const COOKIE_OPTIONS = { httpOnly: true, sameSite: "lax" as const, path: "/", maxAge: 60 * 60 * 24 * 365 };
 
@@ -80,6 +81,9 @@ export async function createCommunity(_prev: ActionResult | null, formData: Form
   }
 
   const admin = createSupabaseAdminClient();
+  const allowance = await checkAllowance(admin, orgId, "communities");
+  if (!allowance.ok) return { ok: false, error: allowance.reason };
+
   const { data: property, error } = await admin
     .from("properties")
     .insert({ org_id: orgId, name, location: location || null, created_by: context.user.id })

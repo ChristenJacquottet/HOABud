@@ -1,4 +1,5 @@
 import type { OrgRole } from "@/lib/auth/access";
+import type { BillingInterval, PaidPlanId, PlanId, PlanLimits, Usage } from "@/lib/billing/plans";
 
 export const SETTINGS_TABS = ["general", "communities", "team", "billing"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
@@ -36,16 +37,20 @@ export type SettingsInvitation = {
   inviteUrl: string;
 };
 
-type Limits = { maxDocuments: number; monthlyQuestions: number };
-
 export type SettingsBilling = {
-  plan: "free" | "paid";
+  /** "trial": in the free trial; "subscribed": paid plan; "expired": trial over, read-only. */
+  state: "trial" | "subscribed" | "expired";
+  planId: PlanId | null;
+  planName: string;
+  interval: BillingInterval | null;
   status: string | null;
-  active: boolean;
+  trialDaysLeft: number | null;
+  trialEndsAt: string | null;
   hasStripeCustomer: boolean;
   currentPeriodEnd: string | null;
   stripeConfigured: boolean;
-  usage: { documents: number; questionsThisMonth: number };
-  limits: Limits;
-  plans: { free: Limits; starter: Limits };
+  /** Which self-serve plan/interval combinations have a Stripe price configured. */
+  checkoutAvailable: Record<PaidPlanId, Record<BillingInterval, boolean>>;
+  usage: Usage;
+  limits: PlanLimits;
 };

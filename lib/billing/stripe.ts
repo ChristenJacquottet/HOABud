@@ -35,6 +35,4 @@ export function subscriptionPeriodEnd(subscription: Stripe.Subscription) {
   return periodEnd ? new Date(periodEnd * 1000).toISOString() : null;
 }
 
-export function isProvisionedBillingStatus(status: string | null | undefined) {
-  return status === "active" || status === "trialing";
-}
+export { isProvisionedBillingStatus } from "@/lib/billing/plans";

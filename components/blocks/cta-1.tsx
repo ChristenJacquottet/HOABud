@@ -5,7 +5,7 @@ import { useId } from "react";
 import { ArrowRight } from "lucide-react";
 
 // React Bits Pro cta-1, adapted for HOA Bud: the floating photo cards, mouse
-// parallax and username form are replaced by a single "Start free" link.
+// parallax and username form are replaced by a single "Start 14-day free trial" link.
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-50 dark:focus-visible:ring-offset-neutral-900";
@@ -53,7 +53,7 @@ export default function CTA1() {
               {...reveal(3)}
               className="mt-4 text-sm tabular-nums text-neutral-500 dark:text-neutral-400"
             >
-              Free for up to 5 documents · 50 questions per month · no credit
+              14-day free trial · plans from $49 / month · no credit
               card
             </motion.p>
           </div>
@@ -63,10 +63,10 @@ export default function CTA1() {
             className="flex shrink-0 flex-col items-start gap-4"
           >
             <a
-              href="/login"
+              href="/signup"
               className={`group inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground no-underline transition-colors duration-200 hover:bg-primary/90 ${focusRing}`}
             >
-              Start free
+              Start 14-day free trial
               <ArrowRight
                 aria-hidden="true"
                 className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5"

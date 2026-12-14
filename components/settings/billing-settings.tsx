@@ -1,12 +1,24 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Check, CreditCard, ExternalLink } from "lucide-react";
+import { Check, CreditCard, ExternalLink, Mail } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  formatUsd,
+  isPaidPlanId,
+  PLAN_ORDER,
+  PLANS,
+  SALES_EMAIL,
+  type BillingInterval,
+  type PaidPlanId,
+  type PlanDefinition,
+  type Resource
+} from "@/lib/billing/plans";
 import { cn } from "@/lib/utils";
 import type { SettingsBilling } from "./types";
 
@@ -24,16 +36,28 @@ const STATUS_LABELS: Record<string, string> = {
   checkout_started: "Checkout not finished"
 };
 
-async function startBillingFlow(endpoint: string, orgId: string) {
+async function postForRedirect(endpoint: string, body: Record<string, string>) {
   const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ orgId })
+    body: JSON.stringify(body)
   });
   const payload = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
   if (!response.ok || !payload.url) throw new Error(payload.error ?? "Billing request failed.");
   window.location.assign(payload.url);
 }
+
+const METERS: { resource: Resource; label: string; hint: (billing: SettingsBilling) => string }[] = [
+  { resource: "communities", label: "Communities", hint: () => "Active communities (archived ones don't count)" },
+  { resource: "seats", label: "Seats", hint: () => "Teammates plus pending invitations" },
+  { resource: "documents", label: "Documents", hint: () => "PDFs across all communities in this workspace" },
+  {
+    resource: "questions",
+    label: "Questions",
+    hint: (billing) =>
+      billing.state === "subscribed" ? "This month; resets on the 1st (UTC)" : "Total during the trial"
+  }
+];
 
 export function BillingSettings({
   orgId,
@@ -45,124 +69,197 @@ export function BillingSettings({
   billing: SettingsBilling;
 }) {
   const [pending, startTransition] = useTransition();
-  const isPaid = billing.plan === "paid";
-  // An existing Stripe customer manages its subscription in the portal; otherwise start checkout.
-  const usePortal = isPaid || billing.hasStripeCustomer;
-  const actionLabel = usePortal ? "Manage billing" : "Start subscription";
-  const endpoint = usePortal ? "/api/billing/portal" : "/api/billing/checkout";
-  const statusLabel = billing.status ? (STATUS_LABELS[billing.status] ?? billing.status) : null;
+  const [interval, setBillingInterval] = useState<BillingInterval>(billing.interval ?? "month");
+  const subscribed = billing.state === "subscribed";
+  const statusLabel = subscribed && billing.status ? (STATUS_LABELS[billing.status] ?? billing.status) : null;
 
-  function openBilling() {
+  function run(action: () => Promise<void>) {
     startTransition(async () => {
       try {
-        await startBillingFlow(endpoint, orgId);
+        await action();
       } catch (error) {
         toast.error(error instanceof Error ? error.message : "Billing request failed.");
       }
     });
   }
 
+  const openPortal = () => run(() => postForRedirect("/api/billing/portal", { orgId }));
+  const startCheckout = (plan: PaidPlanId) =>
+    run(() => postForRedirect("/api/billing/checkout", { orgId, plan, interval }));
+
+  const description =
+    billing.state === "trial"
+      ? `${workspaceName} is on a free trial: ${billing.trialDaysLeft} ${billing.trialDaysLeft === 1 ? "day" : "days"} left (ends ${billing.trialEndsAt}). Choose a plan any time; no card needed until you do.`
+      : billing.state === "expired"
+        ? `${workspaceName}'s trial ended on ${billing.trialEndsAt}. Everything stays readable, but new questions, uploads, communities and invites are paused until you choose a plan.`
+        : billing.currentPeriodEnd
+          ? `${workspaceName} is on ${billing.planName}${billing.interval === "year" ? " (annual)" : ""}. Renews on ${billing.currentPeriodEnd}.`
+          : `${workspaceName} is on the ${billing.planName} plan.`;
+
   return (
     <div className="flex flex-col gap-6">
-      <Card>
+      <Card className={cn(billing.state === "expired" && "border-destructive/40")}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            {isPaid ? "Starter plan" : "Free plan"}
-            {statusLabel ? (
-              <Badge variant={billing.active ? "secondary" : "outline"}>{statusLabel}</Badge>
-            ) : null}
+            {subscribed ? `${billing.planName} plan` : billing.planName}
+            {billing.state === "trial" ? <Badge variant="secondary">{billing.trialDaysLeft} days left</Badge> : null}
+            {billing.state === "expired" ? <Badge variant="destructive">Read-only</Badge> : null}
+            {statusLabel ? <Badge variant="secondary">{statusLabel}</Badge> : null}
           </CardTitle>
-          <CardDescription>
-            {isPaid
-              ? billing.currentPeriodEnd
-                ? `${workspaceName} renews on ${billing.currentPeriodEnd}.`
-                : `${workspaceName} is subscribed to Starter.`
-              : `${workspaceName} is on the free plan. No card on file.`}
-          </CardDescription>
-          <CardAction>
-            <Button
-              onClick={openBilling}
-              disabled={!billing.stripeConfigured || pending}
-              variant={usePortal ? "outline" : "default"}
-            >
-              {usePortal ? <ExternalLink aria-hidden="true" /> : <CreditCard aria-hidden="true" />}
-              {pending ? "Opening…" : actionLabel}
-            </Button>
-          </CardAction>
+          <CardDescription>{description}</CardDescription>
+          {billing.hasStripeCustomer && billing.stripeConfigured ? (
+            <CardAction>
+              <Button onClick={openPortal} disabled={pending} variant="outline">
+                <ExternalLink aria-hidden="true" />
+                {pending ? "Opening…" : "Manage billing"}
+              </Button>
+            </CardAction>
+          ) : null}
         </CardHeader>
         <CardContent>
           {!billing.stripeConfigured ? (
             <p className="mb-4 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-              Billing isn&apos;t connected in this environment yet (Stripe keys are missing), so subscriptions can&apos;t
-              be started here. Your free plan keeps working.
+              Billing isn&apos;t connected in this environment yet (Stripe keys are missing), so plans can&apos;t be
+              purchased here.
             </p>
           ) : null}
           <div className="rounded-lg border bg-muted/40 p-1">
-            <div className="px-3 pt-2 pb-2.5">
-              <div className="text-sm font-medium">Usage</div>
-              <div className="text-xs text-muted-foreground">Question counts reset on the 1st of each month (UTC).</div>
-            </div>
-            <div className="divide-y rounded-md border bg-card">
-              <UsageMeter
-                label="Documents"
-                hint="Across all communities in this workspace"
-                used={billing.usage.documents}
-                cap={billing.limits.maxDocuments}
-              />
-              <UsageMeter
-                label="Questions this month"
-                hint="Every question anyone on the team asks"
-                used={billing.usage.questionsThisMonth}
-                cap={billing.limits.monthlyQuestions}
-              />
+            <div className="px-3 pt-2 pb-2.5 text-sm font-medium">Usage</div>
+            <div className="grid divide-y rounded-md border bg-card sm:grid-cols-2 sm:divide-y-0">
+              {METERS.map((meter, index) => (
+                <UsageMeter
+                  key={meter.resource}
+                  label={meter.label}
+                  hint={meter.hint(billing)}
+                  used={billing.usage[meter.resource]}
+                  cap={billing.limits[meter.resource]}
+                  className={cn(index >= 2 && "sm:border-t", index % 2 === 1 && "sm:border-l")}
+                />
+              ))}
             </div>
           </div>
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <PlanCard
-          name="Free"
-          price="$0"
-          description="Try HOA Bud with one community’s core documents."
-          current={!isPaid}
-          features={[
-            `${number.format(billing.plans.free.maxDocuments)} documents`,
-            `${number.format(billing.plans.free.monthlyQuestions)} questions / month`,
-            "Unlimited teammates",
-            "No card required"
-          ]}
-        />
-        <PlanCard
-          name="Starter"
-          // TODO(pricing): replace with the launch price once it is set.
-          price="Set at launch"
-          description="For management companies running several communities."
-          current={isPaid}
-          features={[
-            `${number.format(billing.plans.starter.maxDocuments)} documents`,
-            `${number.format(billing.plans.starter.monthlyQuestions)} questions / month`,
-            "Unlimited teammates",
-            "Billing portal and invoices"
-          ]}
-          footer={
-            !isPaid ? (
-              <Button className="w-full" onClick={openBilling} disabled={!billing.stripeConfigured || pending}>
-                {pending ? "Opening…" : billing.stripeConfigured ? actionLabel : "Available soon"}
-              </Button>
-            ) : null
-          }
-        />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-medium">{subscribed ? "Change plan" : "Choose a plan"}</h2>
+          <p className="text-sm text-muted-foreground">Priced by communities. Documents and questions are pooled.</p>
+        </div>
+        <Tabs value={interval} onValueChange={(value) => setBillingInterval(value as BillingInterval)}>
+          <TabsList aria-label="Billing interval">
+            <TabsTrigger value="month" className="px-3">
+              Monthly
+            </TabsTrigger>
+            <TabsTrigger value="year" className="gap-1.5 px-3">
+              Annual <span className="text-xs text-primary">2 months free</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {PLAN_ORDER.map((planId) => {
+          const plan = PLANS[planId];
+          const current = subscribed && billing.planId === planId;
+          return (
+            <PlanCard
+              key={planId}
+              plan={plan}
+              interval={interval}
+              current={current}
+              footer={
+                <PlanAction
+                  plan={plan}
+                  interval={interval}
+                  billing={billing}
+                  current={current}
+                  pending={pending}
+                  onCheckout={startCheckout}
+                  onPortal={openPortal}
+                />
+              }
+            />
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function UsageMeter({ label, hint, used, cap }: { label: string; hint: string; used: number; cap: number }) {
+function PlanAction({
+  plan,
+  interval,
+  billing,
+  current,
+  pending,
+  onCheckout,
+  onPortal
+}: {
+  plan: PlanDefinition;
+  interval: BillingInterval;
+  billing: SettingsBilling;
+  current: boolean;
+  pending: boolean;
+  onCheckout: (plan: PaidPlanId) => void;
+  onPortal: () => void;
+}) {
+  if (!plan.selfServe) {
+    return (
+      <Button asChild variant="outline" className="w-full">
+        <a href={`mailto:${SALES_EMAIL}?subject=HOA%20Bud%20Scale%20plan`}>
+          <Mail aria-hidden="true" />
+          Contact us
+        </a>
+      </Button>
+    );
+  }
+  if (current) {
+    return (
+      <Button variant="outline" className="w-full" disabled>
+        Current plan
+      </Button>
+    );
+  }
+  // Subscribers change plans in the Stripe portal (proration handled there).
+  if (billing.state === "subscribed") {
+    return (
+      <Button variant="outline" className="w-full" onClick={onPortal} disabled={pending || !billing.stripeConfigured}>
+        Switch in billing portal
+      </Button>
+    );
+  }
+  const available = isPaidPlanId(plan.id) && billing.checkoutAvailable[plan.id][interval];
+  return (
+    <Button
+      className="w-full"
+      variant={plan.popular ? "default" : "outline"}
+      onClick={() => isPaidPlanId(plan.id) && onCheckout(plan.id)}
+      disabled={pending || !available}
+    >
+      <CreditCard aria-hidden="true" />
+      {pending ? "Opening…" : available ? `Choose ${plan.name}` : "Available soon"}
+    </Button>
+  );
+}
+
+function UsageMeter({
+  label,
+  hint,
+  used,
+  cap,
+  className
+}: {
+  label: string;
+  hint: string;
+  used: number;
+  cap: number;
+  className?: string;
+}) {
   const percent = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
   const state = used >= cap ? "full" : percent >= 80 ? "near" : "ok";
   return (
-    <div className="flex flex-col gap-2.5 px-3 py-3">
+    <div className={cn("flex flex-col gap-2.5 px-3 py-3", className)}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="text-sm font-medium">{label}</div>
@@ -192,44 +289,47 @@ function UsageMeter({ label, hint, used, cap }: { label: string; hint: string; u
 }
 
 function PlanCard({
-  name,
-  price,
-  description,
-  features,
+  plan,
+  interval,
   current,
   footer
 }: {
-  name: string;
-  price: string;
-  description: string;
-  features: string[];
+  plan: PlanDefinition;
+  interval: BillingInterval;
   current: boolean;
-  footer?: React.ReactNode;
+  footer: React.ReactNode;
 }) {
+  const amount = interval === "year" ? plan.annualPrice : plan.monthlyPrice;
   return (
-    <Card className={cn(current && "ring-2 ring-primary")}>
+    <Card className={cn(current ? "ring-2 ring-primary" : plan.popular && "ring-1 ring-primary/40")}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          {name}
-          {current ? <Badge>Current plan</Badge> : null}
+          {plan.name}
+          {current ? <Badge>Current</Badge> : plan.popular ? <Badge variant="secondary">Most popular</Badge> : null}
         </CardTitle>
-        <CardDescription>{description}</CardDescription>
+        <CardDescription className="min-h-[2lh]">{plan.tagline}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4">
-        <div className="text-2xl font-semibold tracking-tight">
-          {price}
-          {price.startsWith("$") ? <span className="text-sm font-normal text-muted-foreground"> / month</span> : null}
+        <div>
+          <div className="text-2xl font-semibold tracking-tight">
+            {plan.selfServe ? null : <span className="text-sm font-normal text-muted-foreground">from </span>}
+            {formatUsd(amount)}
+            <span className="text-sm font-normal text-muted-foreground"> / {interval === "year" ? "year" : "month"}</span>
+          </div>
+          <div className="h-4 text-xs text-muted-foreground">
+            {interval === "year" ? `${formatUsd(Math.round(plan.annualPrice / 12))} / month billed yearly` : null}
+          </div>
         </div>
         <ul className="grid gap-2 text-sm">
-          {features.map((feature) => (
-            <li key={feature} className="flex items-center gap-2">
-              <Check className="size-4 text-primary" aria-hidden="true" />
+          {plan.features.map((feature) => (
+            <li key={feature} className="flex items-start gap-2">
+              <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
               {feature}
             </li>
           ))}
         </ul>
       </CardContent>
-      {footer ? <CardFooter>{footer}</CardFooter> : null}
+      <CardFooter>{footer}</CardFooter>
     </Card>
   );
 }

@@ -24,7 +24,7 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
   return (
     <AuthShell
       title="Create your account"
-      description="Start free. Upload your governing documents and get cited answers in minutes."
+      description="Start your 14-day free trial. Upload your governing documents and get cited answers in minutes."
       footer={
         <>
           Already have an account?{" "}

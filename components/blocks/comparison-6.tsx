@@ -209,14 +209,14 @@ export default function Comparison6() {
 
           <div className="flex flex-col gap-4 border-t border-neutral-200 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8 dark:border-neutral-800">
             <p className="text-sm leading-relaxed text-neutral-600 sm:text-base dark:text-neutral-400">
-              Free for up to 5 documents and 50 questions a month. No credit
+              Try it free for 14 days on your own documents. No credit
               card.
             </p>
             <a
-              href="/login"
+              href="/signup"
               className="inline-flex w-full shrink-0 sm:w-auto h-11 items-center justify-center rounded-lg border border-neutral-200 bg-white px-6 text-sm font-medium text-neutral-900 transition-colors duration-200 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 dark:border-neutral-800 dark:bg-neutral-950 dark:text-white dark:hover:bg-neutral-800"
             >
-              Start free
+              Start free trial
             </a>
           </div>
         </div>

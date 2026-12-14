@@ -1,103 +1,137 @@
-import { env } from "@/lib/env";
-import { isProvisionedBillingStatus } from "@/lib/billing/stripe";
+import "server-only";
+import { env, stripePriceCatalog } from "@/lib/env";
+import {
+  checkLimit,
+  PLANS,
+  resolveAccess,
+  type AccessState,
+  type PlanLimits,
+  type Resource,
+  type Usage
+} from "@/lib/billing/plans";
 import type { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 type AdminClient = ReturnType<typeof createSupabaseAdminClient>;
 
-export type PlanId = "free" | "paid";
-
-export type PlanLimits = {
-  maxDocuments: number;
-  monthlyQuestions: number;
-};
-
 export type Entitlements = {
-  plan: PlanId;
+  access: AccessState;
+  /** Display name: "Trial", "Trial ended" or the plan name. */
+  planName: string;
   billingStatus: string | null;
   limits: PlanLimits;
-  usage: {
-    documents: number;
-    questionsThisMonth: number;
-  };
+  usage: Usage;
+  /** True when the trial ended without a subscription: nothing new can be created. */
+  readOnly: boolean;
 };
-
-export function planLimits(plan: PlanId): PlanLimits {
-  return plan === "paid"
-    ? {
-        maxDocuments: env.HOABUD_PAID_MAX_DOCUMENTS,
-        monthlyQuestions: env.HOABUD_PAID_MONTHLY_QUESTIONS
-      }
-    : {
-        maxDocuments: env.HOABUD_FREE_MAX_DOCUMENTS,
-        monthlyQuestions: env.HOABUD_FREE_MONTHLY_QUESTIONS
-      };
-}
 
 function startOfMonthUtc(now = new Date()) {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 }
 
+function planName(access: AccessState) {
+  if (access.kind === "subscribed") return PLANS[access.plan].name;
+  return access.kind === "trial" ? "Trial" : "Trial ended";
+}
+
+/**
+ * Trial or subscription state only (two small reads): used by the app shell
+ * banner on every page. Call only after authorizing the user for `orgId`.
+ */
+export async function getWorkspaceAccess(admin: AdminClient, orgId: string, now = new Date()) {
+  const [organization, billing] = await Promise.all([
+    admin.from("organizations").select("created_at").eq("id", orgId).single(),
+    admin.from("billing_customers").select("status, plan, stripe_price_id").eq("org_id", orgId).maybeSingle()
+  ]);
+
+  const billingStatus = billing.data?.status ?? null;
+  const access = resolveAccess({
+    billingStatus,
+    plan: billing.data?.plan,
+    priceId: billing.data?.stripe_price_id,
+    catalog: stripePriceCatalog(),
+    orgCreatedAt: new Date(organization.data?.created_at ?? now.toISOString()),
+    trialDays: env.HOABUD_TRIAL_DAYS,
+    now
+  });
+  return { access, billingStatus };
+}
+
+/**
+ * Plan, trial state and pooled usage for a workspace. Uses the service-role
+ * client, so call it only after authorizing the user for `orgId`.
+ */
 export async function getEntitlements(admin: AdminClient, orgId: string): Promise<Entitlements> {
-  const [billing, documents, questions] = await Promise.all([
-    admin.from("billing_customers").select("status").eq("org_id", orgId).maybeSingle(),
+  const now = new Date();
+  const { access, billingStatus } = await getWorkspaceAccess(admin, orgId, now);
+
+  // Paid plans count questions per calendar month; the trial counts every question asked.
+  let questionsQuery = admin
+    .from("messages")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", orgId)
+    .eq("role", "user");
+  if (access.kind === "subscribed") questionsQuery = questionsQuery.gte("created_at", startOfMonthUtc(now));
+
+  const [communities, members, invitations, documents, questions] = await Promise.all([
+    admin
+      .from("properties")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", orgId)
+      .neq("status", "archived"),
+    admin.from("memberships").select("user_id", { count: "exact", head: true }).eq("org_id", orgId),
+    admin
+      .from("membership_invitations")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", orgId)
+      .is("accepted_at", null)
+      .is("revoked_at", null)
+      .gt("expires_at", now.toISOString()),
     admin
       .from("documents")
       .select("id", { count: "exact", head: true })
       .eq("org_id", orgId)
       // In-flight uploads count for an hour so parallel requests can't exceed the limit.
-      .or(`status.neq.uploading,created_at.gt.${new Date(Date.now() - 60 * 60 * 1000).toISOString()}`),
-    admin
-      .from("messages")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId)
-      .eq("role", "user")
-      .gte("created_at", startOfMonthUtc())
+      .or(`status.neq.uploading,created_at.gt.${new Date(now.getTime() - 60 * 60 * 1000).toISOString()}`),
+    questionsQuery
   ]);
 
-  const billingStatus = billing.data?.status ?? null;
-  const plan: PlanId = isProvisionedBillingStatus(billingStatus) ? "paid" : "free";
-
   return {
-    plan,
+    access,
+    planName: planName(access),
     billingStatus,
-    limits: planLimits(plan),
+    limits: access.limits,
+    readOnly: access.kind === "expired",
     usage: {
+      communities: communities.count ?? 0,
+      // Pending invitations hold a seat until they are accepted, revoked or expire.
+      seats: (members.count ?? 0) + (invitations.count ?? 0),
       documents: documents.count ?? 0,
-      questionsThisMonth: questions.count ?? 0
+      questions: questions.count ?? 0
     }
   };
 }
 
-export type LimitCheck = { ok: true; entitlements: Entitlements } | { ok: false; reason: string };
+export type LimitCheck =
+  | { ok: true; entitlements: Entitlements }
+  | { ok: false; reason: string; trialEnded: boolean; entitlements: Entitlements };
 
-function upgradeHint(plan: PlanId) {
-  return plan === "free" ? " Start a subscription from the dashboard to raise this limit." : "";
+/** Loads entitlements and checks whether `adding` more of `resource` fits the plan. */
+export async function checkAllowance(
+  admin: AdminClient,
+  orgId: string,
+  resource: Resource,
+  { adding = 1, usageOverride }: { adding?: number; usageOverride?: Partial<Usage> } = {}
+): Promise<LimitCheck> {
+  const entitlements = await getEntitlements(admin, orgId);
+  const usage = { ...entitlements.usage, ...usageOverride };
+  const result = checkLimit(entitlements.access, usage, resource, adding);
+  return result.ok ? { ok: true, entitlements } : { ...result, entitlements };
 }
 
-export async function checkCanAsk(admin: AdminClient, orgId: string): Promise<LimitCheck> {
-  const entitlements = await getEntitlements(admin, orgId);
-  const { usage, limits, plan } = entitlements;
-
-  if (usage.questionsThisMonth >= limits.monthlyQuestions) {
-    return {
-      ok: false,
-      reason: `This workspace has used its ${limits.monthlyQuestions} questions for the month.${upgradeHint(plan)}`
-    };
-  }
-
-  return { ok: true, entitlements };
+export function checkCanAsk(admin: AdminClient, orgId: string) {
+  return checkAllowance(admin, orgId, "questions");
 }
 
-export async function checkCanUpload(admin: AdminClient, orgId: string): Promise<LimitCheck> {
-  const entitlements = await getEntitlements(admin, orgId);
-  const { usage, limits, plan } = entitlements;
-
-  if (usage.documents >= limits.maxDocuments) {
-    return {
-      ok: false,
-      reason: `This workspace has reached its ${limits.maxDocuments}-document limit.${upgradeHint(plan)}`
-    };
-  }
-
-  return { ok: true, entitlements };
+export function checkCanUpload(admin: AdminClient, orgId: string) {
+  return checkAllowance(admin, orgId, "documents");
 }

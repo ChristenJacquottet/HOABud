@@ -72,10 +72,10 @@ export default function Navigation1() {
             </a>
 
             <a
-              href="/login"
+              href="/signup"
               className={`hidden h-10 items-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground no-underline transition-colors duration-200 hover:bg-primary/90 lg:inline-flex ${focusRing}`}
             >
-              Start free
+              Start free trial
             </a>
 
             <button
@@ -126,10 +126,10 @@ export default function Navigation1() {
                   Sign in
                 </a>
                 <a
-                  href="/login"
+                  href="/signup"
                   className={`inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 text-sm font-medium text-primary-foreground no-underline transition-colors duration-200 hover:bg-primary/90 ${focusRing}`}
                 >
-                  Start free
+                  Start free trial
                 </a>
               </div>
             </div>

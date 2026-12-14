@@ -43,14 +43,14 @@ function Chip({ children, tone = "neutral" }: { children: ReactNode; tone?: Tone
   );
 }
 
-/* Step 1: a workspace with its communities, on the Free plan. */
+/* Step 1: a workspace with its communities, during the free trial. */
 function WorkspaceVisual() {
   return (
     <div className="flex h-full flex-col justify-center gap-2.5">
       <div className={`${card} px-3.5 py-3`}>
         <div className="flex items-center justify-between gap-3">
           <p className={eyebrow}>Workspace</p>
-          <Chip tone="muted">Free plan · no card</Chip>
+          <Chip tone="muted">14-day trial · no card</Chip>
         </div>
         <ul className="mt-2.5 space-y-2">
           {["Magnolia Creek HOA", "Magnolia Terrace"].map((name) => (
@@ -156,7 +156,7 @@ function AskVisual() {
 const steps = [
   {
     title: "Create a workspace",
-    copy: "Sign up free, with no credit card, and add the first community you manage. Each community keeps its own documents and conversations.",
+    copy: "Start a 14-day free trial, with no credit card, and add the first community you manage. Each community keeps its own documents and conversations.",
     visual: WorkspaceVisual,
   },
   {
