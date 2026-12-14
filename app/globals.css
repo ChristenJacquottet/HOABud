@@ -64,9 +64,9 @@
 
   body {
     margin: 0;
-    background: var(--hb-background);
-    color: var(--hb-foreground);
-    font-family: var(--hb-font-sans);
+    /* shadcn tokens so light/dark themes apply app-wide. */
+    background: var(--background);
+    color: var(--foreground);
     letter-spacing: 0;
   }
 

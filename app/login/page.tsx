@@ -1,74 +1,43 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo } from "@/components/logo";
+import { AUTH_ERROR_MESSAGES, safeRedirectPath } from "@/app/auth/safe-redirect";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { FormAlert } from "@/components/auth/form-alert";
+import { LoginForm } from "@/components/auth/login-form";
 import { hasSupabaseConfig } from "@/lib/env";
-import { signIn, signUp } from "./actions";
+
+export const metadata: Metadata = { title: "Sign in · HOA Bud" };
 
 type LoginPageProps = {
-  searchParams: Promise<{
-    message?: string;
-    next?: string;
-  }>;
+  searchParams: Promise<{ next?: string; error?: string }>;
 };
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const params = await searchParams;
-  const next =
-    params.next?.startsWith("/") && !params.next.startsWith("//") ? params.next : "/dashboard";
+  const next = safeRedirectPath(params.next);
+  const notice = params.error ? (AUTH_ERROR_MESSAGES[params.error] ?? null) : null;
+  const signupHref = next === "/chat" ? "/signup" : `/signup?next=${encodeURIComponent(next)}`;
 
   return (
-    <main className="auth-shell">
-      <div className="container">
-        <nav className="top-nav" aria-label="Authentication navigation">
-          <Logo />
-          <Link className="button secondary" href="/">
-            Back to site
+    <AuthShell
+      title="Sign in to HOA Bud"
+      description="Welcome back. Pick up where you left off with your communities."
+      footer={
+        <>
+          Don&apos;t have an account?{" "}
+          <Link href={signupHref} className="font-medium text-foreground underline-offset-4 hover:underline">
+            Create one
           </Link>
-        </nav>
-      </div>
-
-      <section className="auth-panel">
-        <div className="section-heading">
-          <div className="eyebrow">Manager access</div>
-          <h1>Sign in to HOA Bud</h1>
-          <p>
-            Access your property dashboard, document index, and assistant
-            conversations.
-          </p>
-        </div>
-
-        {!hasSupabaseConfig() ? (
-          <div className="notice warning">
-            Supabase environment variables are not configured. Add values from
-            `.env.example` to enable authentication locally.
-          </div>
-        ) : null}
-
-        {params.message ? <div className="notice">{params.message}</div> : null}
-
-        <form className="form-stack" action={signIn}>
-          <input type="hidden" name="next" value={next} />
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input id="email" name="email" type="email" autoComplete="email" required />
-          </div>
-          <div className="field">
-            <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </div>
-          <button className="button" type="submit">
-            Sign in
-          </button>
-          <button className="button secondary" formAction={signUp} type="submit">
-            Create account
-          </button>
-        </form>
-      </section>
-    </main>
+        </>
+      }
+    >
+      {!hasSupabaseConfig() ? (
+        <FormAlert variant="info">
+          Supabase is not configured. Copy the values from <code>.env.example</code> into{" "}
+          <code>.env.local</code> to enable sign-in.
+        </FormAlert>
+      ) : null}
+      <LoginForm next={next} notice={notice} />
+    </AuthShell>
   );
 }

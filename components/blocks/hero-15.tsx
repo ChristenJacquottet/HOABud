@@ -7,7 +7,7 @@ import { motion, useReducedMotion } from "motion/react";
 
 // React Bits Pro hero-15 (centered headline with a chat-style input), adapted
 // for HOA Bud. The input is real: the question is carried through sign-in and
-// pre-filled in the dashboard chat. Below it, a real product screenshot shows
+// pre-filled in the app chat. Below it, a real product screenshot shows
 // an actual cited answer (the "real output above the fold" principle).
 
 const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -37,7 +37,7 @@ export function Hero15() {
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const question = query.trim();
-    const next = question ? `/dashboard?q=${encodeURIComponent(question.slice(0, 300))}` : "/dashboard";
+    const next = question ? `/chat?q=${encodeURIComponent(question.slice(0, 300))}` : "/chat";
     router.push(`/login?next=${encodeURIComponent(next)}`);
   };
 

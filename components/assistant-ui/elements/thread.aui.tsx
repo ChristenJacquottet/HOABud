@@ -6,7 +6,7 @@ import {
   UserMessageAttachments,
 } from "@/components/assistant-ui/elements/attachment.aui";
 import { File, getFileHref } from "@/components/assistant-ui/elements/file";
-import { CitationSource } from "@/components/chat/citation-source";
+import { MessageSources } from "@/components/chat/message-sources";
 import { ThreadFollowupSuggestions } from "@/components/assistant-ui/elements/follow-up-suggestions.aui";
 import { Image } from "@/components/assistant-ui/elements/image";
 import { MarkdownText } from "@/components/assistant-ui/elements/markdown-text";
@@ -536,7 +536,7 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
         >
           <ComposerAttachments />
           <ComposerPrimitive.Input
-            placeholder="Send a message..."
+            placeholder="Ask about your community's documents…"
             className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
             rows={1}
             autoFocus={autoFocus}
@@ -775,8 +775,8 @@ const AssistantMessage: FC = () => {
                   </div>
                 );
               case "source":
-                // HOA Bud: citations link to the cited page of the source PDF.
-                return <CitationSource {...part} />;
+                // HOA Bud: sources render once, below the answer (MessageSources).
+                return null;
               case "indicator":
                 return (
                   <span
@@ -792,6 +792,7 @@ const AssistantMessage: FC = () => {
             }
           }}
         </MessagePrimitive.GroupedParts>
+        <MessageSources />
         <MessageError />
       </div>
 

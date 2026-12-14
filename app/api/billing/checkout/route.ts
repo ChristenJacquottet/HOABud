@@ -109,8 +109,8 @@ export async function POST(request: Request) {
     client_reference_id: payload.data.orgId,
     line_items: [{ price: env.STRIPE_PRICE_ID_STARTER, quantity: 1 }],
     allow_promotion_codes: true,
-    success_url: `${env.NEXT_PUBLIC_APP_URL}/dashboard?billing=success&org=${payload.data.orgId}`,
-    cancel_url: `${env.NEXT_PUBLIC_APP_URL}/dashboard?billing=cancelled&org=${payload.data.orgId}`,
+    success_url: `${env.NEXT_PUBLIC_APP_URL}/settings?tab=billing&billing=success`,
+    cancel_url: `${env.NEXT_PUBLIC_APP_URL}/settings?tab=billing&billing=cancelled`,
     metadata: {
       org_id: payload.data.orgId,
       user_id: user.id

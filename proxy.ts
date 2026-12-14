@@ -1,6 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
+const PROTECTED_PREFIXES = ["/dashboard", "/chat", "/documents", "/settings", "/welcome"];
+
 export async function proxy(request: NextRequest) {
   // Read env directly: lib/env.ts is server-only and validates server secrets.
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -31,7 +33,7 @@ export async function proxy(request: NextRequest) {
     data: { user }
   } = await supabase.auth.getUser();
 
-  if (!user && request.nextUrl.pathname.startsWith("/dashboard")) {
+  if (!user && PROTECTED_PREFIXES.some((prefix) => request.nextUrl.pathname.startsWith(prefix))) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", request.nextUrl.pathname);
@@ -40,7 +42,7 @@ export async function proxy(request: NextRequest) {
 
   if (user && request.nextUrl.pathname === "/login") {
     const dashboardUrl = request.nextUrl.clone();
-    dashboardUrl.pathname = "/dashboard";
+    dashboardUrl.pathname = "/chat";
     dashboardUrl.search = "";
     return NextResponse.redirect(dashboardUrl);
   }
@@ -49,5 +51,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login"]
+  matcher: ["/dashboard/:path*", "/chat/:path*", "/documents/:path*", "/settings/:path*", "/welcome/:path*", "/login"]
 };
