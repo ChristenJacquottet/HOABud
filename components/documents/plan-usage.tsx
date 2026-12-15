@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 
-/** "n of N documents" meter for the workspace's plan or trial. */
+/** "n of N documents" Bold Buddy meter for the workspace's plan or trial. */
 export function PlanUsage({
   planName,
   used,
@@ -25,27 +26,27 @@ export function PlanUsage({
   const scope = planName === "Trial" ? "during the trial" : `on the ${planName} plan`;
 
   return (
-    <div className="rounded-xl border bg-card px-4 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
+    <Card className="gap-2.5 px-5 py-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-[15px]">
         <p>
-          <span className="font-medium tabular-nums">
+          <b className="font-black tabular-nums">
             {used} of {limit}
-          </span>{" "}
+          </b>{" "}
           <span className="text-muted-foreground">documents {readOnly ? "(trial ended)" : scope}</span>
         </p>
-        <p className="text-xs text-muted-foreground">Shared across {workspaceName}</p>
+        <small className="text-sm text-muted-foreground">Shared across {workspaceName}</small>
       </div>
       <Progress
         value={percent}
-        className={atLimit ? "mt-2.5 [&_[data-slot=progress-indicator]]:bg-destructive" : "mt-2.5"}
+        className={atLimit ? "[&_[data-slot=progress-indicator]]:bg-destructive" : undefined}
         aria-label={`${used} of ${limit} documents used`}
       />
       {blocked ? (
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3 border-t-[3px] border-border pt-3 text-sm font-bold">
+          <p className="max-w-[60ch]">
             {readOnly
               ? canManage
-                ? "Your trial ended — choose a plan to upload more documents. Everything you uploaded stays available."
+                ? "Your trial ended. Choose a plan to upload more documents. Everything you uploaded stays available."
                 : "This workspace's trial ended. A workspace admin can choose a plan."
               : canManage
                 ? `You've reached the ${limit}-document limit. Choose a bigger plan, or delete documents you no longer need.`
@@ -58,6 +59,6 @@ export function PlanUsage({
           ) : null}
         </div>
       ) : null}
-    </div>
+    </Card>
   );
 }

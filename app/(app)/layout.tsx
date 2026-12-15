@@ -8,8 +8,8 @@ import { getWorkspaceAccess } from "@/lib/billing/entitlements";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 /**
- * Signed-in app shell: ChatGPT/Claude-style sidebar (community switcher, new
- * chat, chat history, documents, settings, account) around the page content.
+ * Signed-in Bold Buddy app shell: sidebar (community switcher, Home, Ask Bud,
+ * Documents, Chats, Settings, account menu) around the page content.
  */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const context = await getAppContext();
@@ -22,13 +22,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <ConversationsProvider initial={context.conversations}>
         <AppSidebar
           email={context.user.email ?? ""}
+          displayName={context.displayName}
           workspaces={context.workspaces}
           workspace={context.workspace}
           communities={context.communities}
           community={context.community}
+          documentCount={context.documentCount}
           canManage={context.canManage}
         />
-        <SidebarInset className="min-h-0 overflow-hidden md:peer-data-[variant=inset]:my-2 md:h-[calc(100svh-1rem)]">
+        <SidebarInset className="min-h-0 h-svh overflow-hidden">
           <TrialBanner access={access} canManage={context.canManage} />
           {children}
         </SidebarInset>

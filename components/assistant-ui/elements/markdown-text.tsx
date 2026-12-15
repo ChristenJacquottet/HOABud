@@ -102,7 +102,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (
     <h1
       className={cn(
-        "aui-md-h1 mt-5 mb-2 scroll-m-20 text-xl font-semibold first:mt-0 last:mb-0",
+        "aui-md-h1 mt-4 mb-2 scroll-m-20 text-2xl font-black tracking-[-0.03em] first:mt-0 last:mb-0",
         className,
       )}
       {...props}
@@ -111,7 +111,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h2: ({ className, ...props }) => (
     <h2
       className={cn(
-        "aui-md-h2 mt-5 mb-2 scroll-m-20 text-lg font-semibold first:mt-0 last:mb-0",
+        "aui-md-h2 mt-4 mb-2 scroll-m-20 text-xl font-black tracking-[-0.025em] first:mt-0 last:mb-0",
         className,
       )}
       {...props}
@@ -120,7 +120,7 @@ const defaultComponents = memoizeMarkdownComponents({
   h3: ({ className, ...props }) => (
     <h3
       className={cn(
-        "aui-md-h3 mt-4 mb-1.5 scroll-m-20 text-base font-semibold first:mt-0 last:mb-0",
+        "aui-md-h3 mt-3.5 mb-1.5 scroll-m-20 text-lg font-black tracking-[-0.02em] first:mt-0 last:mb-0",
         className,
       )}
       {...props}
@@ -178,7 +178,7 @@ const defaultComponents = memoizeMarkdownComponents({
   blockquote: ({ className, ...props }) => (
     <blockquote
       className={cn(
-        "aui-md-blockquote border-muted-foreground/30 text-muted-foreground my-3 border-s-2 ps-4",
+        "aui-md-blockquote font-doc my-3.5 rounded-[6px] border-[3px] border-l-[10px] border-border bg-[var(--bb-yellow)] px-4 py-3 text-[15px] leading-relaxed text-[#152232] [&_p]:my-0",
         className,
       )}
       {...props}
@@ -251,7 +251,7 @@ const defaultComponents = memoizeMarkdownComponents({
   ),
   strong: ({ className, ...props }) => (
     <strong
-      className={cn("aui-md-strong font-semibold", className)}
+      className={cn("aui-md-strong font-extrabold", className)}
       {...props}
     />
   ),

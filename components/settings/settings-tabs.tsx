@@ -97,9 +97,9 @@ export function SettingsTabs({
 
   return (
     <Tabs value={tab} onValueChange={changeTab} className="gap-6">
-      <TabsList variant="line" className="w-full justify-start border-b pb-[3px] sm:w-full">
+      <TabsList>
         {(Object.keys(TAB_LABELS) as SettingsTab[]).map((value) => (
-          <TabsTrigger key={value} value={value} className="flex-none px-2.5">
+          <TabsTrigger key={value} value={value}>
             {TAB_LABELS[value]}
           </TabsTrigger>
         ))}

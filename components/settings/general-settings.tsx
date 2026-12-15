@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { renameWorkspace } from "@/app/(app)/settings/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "./roles";
@@ -41,15 +41,15 @@ export function GeneralSettings({ workspace }: { workspace: SettingsWorkspace })
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <Card>
         <form onSubmit={save} className="contents">
           <CardHeader>
-            <CardTitle>Workspace</CardTitle>
+            <CardTitle className="text-[22px]">Workspace</CardTitle>
             <CardDescription>The name your team sees in the sidebar and in invitation emails.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="grid max-w-md gap-2">
+          <CardContent className="flex flex-col gap-4">
+            <div className="grid max-w-[460px] gap-1.5">
               <Label htmlFor="workspace-name">Workspace name</Label>
               <Input
                 id="workspace-name"
@@ -60,33 +60,34 @@ export function GeneralSettings({ workspace }: { workspace: SettingsWorkspace })
                 autoComplete="organization"
               />
               {dirty && !valid ? (
-                <p className="text-xs text-destructive">Use between 2 and 140 characters.</p>
+                <p className="text-sm font-bold text-foreground">Use between 2 and 140 characters.</p>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button type="submit" size="sm" disabled={!dirty || !valid || pending}>
+                {pending ? "Saving…" : "Save"}
+              </Button>
+              {dirty ? (
+                <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => setName(savedName)}>
+                  Cancel
+                </Button>
               ) : null}
             </div>
           </CardContent>
-          <CardFooter className="justify-end gap-2">
-            {dirty ? (
-              <Button type="button" variant="ghost" disabled={pending} onClick={() => setName(savedName)}>
-                Cancel
-              </Button>
-            ) : null}
-            <Button type="submit" disabled={!dirty || !valid || pending}>
-              {pending ? "Saving…" : "Save"}
-            </Button>
-          </CardFooter>
         </form>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Your role</CardTitle>
+          <CardTitle className="text-[22px]">Your role</CardTitle>
           <CardDescription>What you can do in {savedName}.</CardDescription>
         </CardHeader>
-        <CardContent className="flex items-start gap-3">
-          <Badge variant={workspace.role === "member" ? "outline" : "secondary"} className="mt-0.5">
+        <CardContent className="flex flex-wrap items-center gap-2.5">
+          <Badge variant={workspace.role === "owner" ? "default" : "info"}>
+            <span className="size-[7px] rounded-full bg-[#152232]" aria-hidden="true" />
             {ROLE_LABELS[workspace.role]}
           </Badge>
-          <p className="text-sm text-muted-foreground">{ROLE_DESCRIPTIONS[workspace.role]}</p>
+          <p className="text-[15px] font-bold">{ROLE_DESCRIPTIONS[workspace.role]}</p>
         </CardContent>
       </Card>
     </div>

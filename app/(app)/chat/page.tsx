@@ -7,15 +7,14 @@ import { countReadyDocuments } from "@/lib/app/chat";
 import { getAppContext } from "@/lib/app/context";
 import { NoCommunity } from "./no-community";
 
-export const metadata: Metadata = { title: "New chat · HOA Bud" };
+export const metadata: Metadata = { title: "Ask Bud · HOA Bud" };
 
 export default async function NewChatPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const [{ q }, context] = await Promise.all([searchParams, getAppContext()]);
-  const { community, canManage } = context;
+  const { community, workspace, canManage } = context;
 
   return (
     <>
-      <PageHeader title={community ? community.name : "HOA Bud"} />
       <PendingQuestionCapture question={q} />
       {community ? (
         <PropertyChat
@@ -25,11 +24,16 @@ export default async function NewChatPage({ searchParams }: { searchParams: Prom
           initialMessages={[]}
           propertyId={community.id}
           propertyName={community.name}
+          headerTitle={community.name}
+          headerSubtitle={community.location ?? workspace.name}
           readyDocuments={await countReadyDocuments(community.id)}
           canManage={canManage}
         />
       ) : (
-        <NoCommunity canManage={canManage} />
+        <>
+          <PageHeader title="HOA Bud" />
+          <NoCommunity canManage={canManage} />
+        </>
       )}
     </>
   );

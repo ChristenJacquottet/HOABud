@@ -2,14 +2,13 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
-  Building2,
   Check,
-  ChevronsUpDown,
+  ChevronDown,
   FileText,
+  Home,
   LogOut,
   Monitor,
   Moon,
@@ -24,6 +23,7 @@ import {
 import { signOut } from "@/app/login/actions";
 import { deleteConversation, renameConversation, selectCommunity, selectWorkspace } from "@/app/(app)/actions";
 import { useConversations } from "@/components/app/conversations-store";
+import { Logo } from "@/components/logo";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -62,69 +62,81 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Community, ConversationSummary, Workspace } from "@/lib/app/context";
 
-// Layout follows the React Bits Pro App UI "app-sidebar-1" pattern (workspace
-// header, grouped sections, account footer), built on the shadcn Sidebar.
-
 type AppSidebarProps = {
   email: string;
+  displayName: string | null;
   workspaces: Workspace[];
   workspace: Workspace;
   communities: Community[];
   community: Community | null;
+  documentCount: number;
   canManage: boolean;
 };
 
 function initials(text: string) {
-  return text
-    .split(/[\s@.]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
+  const parts = text.split(/[\s@._-]+/).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return text.slice(0, 2).toUpperCase() || "HB";
 }
 
-function CommunitySwitcher({ workspaces, workspace, communities, community, canManage }: Omit<AppSidebarProps, "email">) {
+function CommunitySwitcher({
+  workspaces,
+  workspace,
+  communities,
+  community,
+  canManage
+}: Pick<AppSidebarProps, "workspaces" | "workspace" | "communities" | "community" | "canManage">) {
   const [isPending, startTransition] = useTransition();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent" disabled={isPending}>
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Building2 className="size-4" aria-hidden="true" />
-          </div>
+        <SidebarMenuButton
+          size="lg"
+          variant="outline"
+          className="h-auto min-h-14 border-[3px] border-border bg-card px-2.5 py-2 text-card-foreground bb-shadow-sm hover:bg-card data-[state=open]:bg-card"
+          disabled={isPending}
+        >
+          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] border-2 border-border bg-[var(--bb-yellow)] text-xs font-black text-[#152232]">
+            {initials(community?.name ?? workspace.name)}
+          </span>
           <div className="grid min-w-0 flex-1 text-left leading-tight">
-            <span className="truncate text-sm font-medium">{community?.name ?? "No community yet"}</span>
-            <span className="truncate text-xs text-muted-foreground">{workspace.name}</span>
+            <span className="truncate text-[15px] font-extrabold">{community?.name ?? "No community yet"}</span>
+            <span className="truncate text-xs font-medium text-muted-foreground">{workspace.name}</span>
           </div>
-          <ChevronsUpDown className="size-4 text-muted-foreground" aria-hidden="true" />
+          <ChevronDown className="size-4 shrink-0 text-foreground" aria-hidden="true" />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-(--radix-dropdown-menu-trigger-width) min-w-60" align="start">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">Communities</DropdownMenuLabel>
+        <DropdownMenuLabel>Communities</DropdownMenuLabel>
         {communities.map((item) => (
           <DropdownMenuItem
             key={item.id}
             onSelect={() => startTransition(() => selectCommunity(item.id))}
-            className="gap-2"
+            className="gap-2.5"
           >
-            <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="grid size-7 shrink-0 place-items-center rounded-[5px] border-2 border-border bg-[var(--bb-yellow)] text-[11px] font-black text-[#152232]">
+              {initials(item.name)}
+            </span>
             <span className="truncate">{item.name}</span>
             {item.id === community?.id ? <Check className="ml-auto size-4" aria-hidden="true" /> : null}
           </DropdownMenuItem>
         ))}
         {canManage ? (
-          <DropdownMenuItem asChild className="gap-2">
-            <Link href="/settings#communities">
-              <Plus className="size-4" aria-hidden="true" />
-              Add community
-            </Link>
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="gap-2">
+              <Link href="/settings#communities">
+                <Plus className="size-4" aria-hidden="true" />
+                Add community
+              </Link>
+            </DropdownMenuItem>
+          </>
         ) : null}
         {workspaces.length > 1 ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs text-muted-foreground">Workspaces</DropdownMenuLabel>
+            <DropdownMenuLabel>Workspaces</DropdownMenuLabel>
             {workspaces.map((item) => (
               <DropdownMenuItem key={item.id} onSelect={() => startTransition(() => selectWorkspace(item.id))}>
                 <span className="truncate">{item.name}</span>
@@ -146,24 +158,28 @@ function ChatHistory() {
   const [title, setTitle] = useState("");
 
   if (!conversations.length) {
-    return <p className="px-2 py-1.5 text-xs text-muted-foreground">Your chats will appear here.</p>;
+    return <p className="px-3 py-1.5 text-sm text-muted-foreground">Your chats will appear here.</p>;
   }
 
   return (
     <>
-      <SidebarMenu>
+      <SidebarMenu className="gap-0.5">
         {conversations.map((conversation) => {
           const href = `/chat/${conversation.id}`;
           return (
             <SidebarMenuItem key={conversation.id}>
-              <SidebarMenuButton asChild isActive={pathname === href} tooltip={conversation.title}>
+              <SidebarMenuButton asChild size="sm" isActive={pathname === href} tooltip={conversation.title}>
                 <Link href={href}>
                   <span className="truncate">{conversation.title}</span>
                 </Link>
               </SidebarMenuButton>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <SidebarMenuAction showOnHover aria-label={`Options for ${conversation.title}`}>
+                  <SidebarMenuAction
+                    showOnHover
+                    aria-label={`Options for ${conversation.title}`}
+                    className="top-1.5 right-1 size-7 rounded-[6px] hover:bg-card"
+                  >
                     <MoreHorizontal />
                   </SidebarMenuAction>
                 </DropdownMenuTrigger>
@@ -200,22 +216,24 @@ function ChatHistory() {
               void renameConversation(renaming.id, next);
               setRenaming(null);
             }}
+            className="flex flex-col gap-4"
           >
             <DialogHeader>
               <DialogTitle>Rename chat</DialogTitle>
             </DialogHeader>
-            <Label htmlFor="chat-title" className="sr-only">
-              Chat name
-            </Label>
-            <Input
-              id="chat-title"
-              className="mt-4"
-              value={title}
-              maxLength={80}
-              autoFocus
-              onChange={(event) => setTitle(event.target.value)}
-            />
-            <DialogFooter className="mt-4">
+            <div>
+              <Label htmlFor="chat-title" className="sr-only">
+                Chat name
+              </Label>
+              <Input
+                id="chat-title"
+                value={title}
+                maxLength={80}
+                autoFocus
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setRenaming(null)}>
                 Cancel
               </Button>
@@ -238,7 +256,7 @@ function ChatHistory() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-destructive text-white hover:bg-destructive/90"
+              variant="destructive"
               onClick={() => {
                 if (!deleting) return;
                 const isOpen = window.location.pathname === `/chat/${deleting.id}`;
@@ -256,7 +274,7 @@ function ChatHistory() {
   );
 }
 
-function UserMenu({ email }: { email: string }) {
+function UserMenu({ email, displayName }: { email: string; displayName: string | null }) {
   const { setTheme, theme } = useTheme();
   const themes = [
     { value: "light", label: "Light", icon: Sun },
@@ -264,19 +282,25 @@ function UserMenu({ email }: { email: string }) {
     { value: "system", label: "System", icon: Monitor }
   ];
 
+  const primaryLabel = displayName || email;
+  const avatarText = (displayName ? displayName[0] : email[0] || "U").toUpperCase();
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
-          <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-medium">
-            {initials(email)}
+        <SidebarMenuButton size="lg" className="min-h-12 px-2 hover:bg-card data-[state=open]:bg-card">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-border bg-[var(--bb-yellow)] text-sm font-black text-[#152232]">
+            {avatarText}
+          </span>
+          <div className="grid min-w-0 flex-1 text-left leading-tight">
+            <span className="truncate text-sm font-extrabold">{primaryLabel}</span>
+            {displayName ? <span className="truncate text-xs font-medium text-muted-foreground">{email}</span> : null}
           </div>
-          <span className="min-w-0 flex-1 truncate text-left text-sm">{email}</span>
-          <ChevronsUpDown className="size-4 text-muted-foreground" aria-hidden="true" />
+          <ChevronDown className="size-4 shrink-0 text-foreground" aria-hidden="true" />
         </SidebarMenuButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
-        <DropdownMenuLabel className="text-xs text-muted-foreground">Theme</DropdownMenuLabel>
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
         {themes.map(({ value, label, icon: Icon }) => (
           <DropdownMenuItem key={value} className="gap-2" onSelect={() => setTheme(value)}>
             <Icon className="size-4" aria-hidden="true" />
@@ -298,21 +322,34 @@ export function AppSidebar(props: AppSidebarProps) {
   const pathname = usePathname() ?? "";
 
   return (
-    <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader>
-        <div className="flex items-center gap-2 px-2 pb-1 pt-1.5 group-data-[collapsible=icon]:hidden">
-          <Image src="/assets/hoa-bud-logo.png" alt="" width={24} height={24} className="size-6" />
-          <span className="text-sm font-semibold tracking-tight">HOA Bud</span>
+    <Sidebar collapsible="icon" variant="sidebar">
+      <SidebarHeader className="gap-3.5 px-3 pt-4 pb-2">
+        <div className="px-1.5 group-data-[collapsible=icon]:hidden">
+          <Logo href="/dashboard" height={38} />
         </div>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <CommunitySwitcher {...props} />
+        <SidebarMenu className="gap-1.5">
+          <SidebarMenuItem className="mb-1">
+            <CommunitySwitcher
+              workspaces={props.workspaces}
+              workspace={props.workspace}
+              communities={props.communities}
+              community={props.community}
+              canManage={props.canManage}
+            />
           </SidebarMenuItem>
           <SidebarMenuItem>
-            <SidebarMenuButton asChild tooltip="New chat" isActive={pathname === "/chat"}>
+            <SidebarMenuButton asChild tooltip="Home" isActive={pathname === "/dashboard"}>
+              <Link href="/dashboard">
+                <Home aria-hidden="true" />
+                <span>Home</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="Ask Bud" isActive={pathname === "/chat"}>
               <Link href="/chat">
                 <SquarePen aria-hidden="true" />
-                <span>New chat</span>
+                <span>Ask Bud</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -320,14 +357,17 @@ export function AppSidebar(props: AppSidebarProps) {
             <SidebarMenuButton asChild tooltip="Documents" isActive={pathname.startsWith("/documents")}>
               <Link href="/documents">
                 <FileText aria-hidden="true" />
-                <span>Documents</span>
+                <span className="flex-1 truncate">Documents</span>
+                {props.documentCount > 0 ? (
+                  <span className="ml-auto text-xs font-extrabold opacity-80 tabular-nums">{props.documentCount}</span>
+                ) : null}
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="px-2">
         <SidebarGroup className="group-data-[collapsible=icon]:hidden">
           <SidebarGroupLabel>Chats</SidebarGroupLabel>
           <SidebarGroupContent>
@@ -336,8 +376,8 @@ export function AppSidebar(props: AppSidebarProps) {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
-        <SidebarMenu>
+      <SidebarFooter className="gap-2 px-3 pb-3.5">
+        <SidebarMenu className="gap-1.5">
           {props.canManage ? (
             <SidebarMenuItem>
               <SidebarMenuButton asChild tooltip="Settings" isActive={pathname.startsWith("/settings")}>
@@ -349,7 +389,7 @@ export function AppSidebar(props: AppSidebarProps) {
             </SidebarMenuItem>
           ) : null}
           <SidebarMenuItem>
-            <UserMenu email={props.email} />
+            <UserMenu email={props.email} displayName={props.displayName} />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

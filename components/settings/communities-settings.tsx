@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Archive, Building2, FileText, MoreHorizontal, Pencil, Plus, RotateCcw, Upload } from "lucide-react";
+import { Archive, MoreHorizontal, Pencil, Plus, RotateCcw, Upload } from "lucide-react";
 import {
   archiveProperty,
   createProperty,
@@ -10,6 +10,7 @@ import {
   restoreProperty,
   updateProperty
 } from "@/app/(app)/settings/actions";
+import { Bud } from "@/components/bud";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,7 +63,6 @@ export function CommunitiesSettings({ orgId, communities }: { orgId: string; com
 
   function openDocuments(propertyId: string) {
     startOpen(async () => {
-      // Redirects to /documents on success.
       const result = await openCommunityDocuments(propertyId);
       if (result && !result.ok) toast.error(result.error);
     });
@@ -94,19 +94,19 @@ export function CommunitiesSettings({ orgId, communities }: { orgId: string; com
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {firstCommunity ? (
-        <Card className="bg-muted/40">
+        <Card className="bg-[var(--bb-green)] text-[#152232]">
           <CardHeader>
-            <CardTitle>{firstCommunity.name} is ready</CardTitle>
-            <CardDescription>
+            <CardTitle className="text-[22px]">{firstCommunity.name} is ready</CardTitle>
+            <CardDescription className="text-[#152232]/90">
               Upload its CC&amp;Rs, bylaws and rules so your team can start asking questions.
             </CardDescription>
-            <CardAction className="flex gap-2">
-              <Button variant="ghost" onClick={() => setFirstCommunity(null)}>
+            <CardAction className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setFirstCommunity(null)}>
                 Later
               </Button>
-              <Button onClick={() => openDocuments(firstCommunity.id)} disabled={opening}>
+              <Button size="sm" onClick={() => openDocuments(firstCommunity.id)} disabled={opening}>
                 <Upload aria-hidden="true" />
                 {opening ? "Opening…" : "Upload documents"}
               </Button>
@@ -115,13 +115,13 @@ export function CommunitiesSettings({ orgId, communities }: { orgId: string; com
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Communities</CardTitle>
+      <Card className={active.length ? "gap-0 pb-0" : undefined}>
+        <CardHeader className={active.length ? "pb-4" : undefined}>
+          <CardTitle className="text-[22px]">Communities</CardTitle>
           <CardDescription>Each community (HOA) keeps its own documents and chats.</CardDescription>
           {active.length ? (
             <CardAction>
-              <Button onClick={() => setDialog({ mode: "create" })}>
+              <Button size="sm" onClick={() => setDialog({ mode: "create" })}>
                 <Plus aria-hidden="true" />
                 Add community
               </Button>
@@ -130,45 +130,81 @@ export function CommunitiesSettings({ orgId, communities }: { orgId: string; com
         </CardHeader>
         <CardContent className={active.length ? "px-0" : undefined}>
           {active.length ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-4">Name</TableHead>
-                  <TableHead className="hidden md:table-cell">Contact</TableHead>
-                  <TableHead>Documents</TableHead>
-                  <TableHead className="hidden sm:table-cell">Added</TableHead>
-                  <TableHead className="w-12 pr-4">
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              {/* Desktop table */}
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead>Name</TableHead>
+                      <TableHead>Contact</TableHead>
+                      <TableHead>Documents</TableHead>
+                      <TableHead>Added</TableHead>
+                      <TableHead className="w-14">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {active.map((community) => (
+                      <TableRow key={community.id}>
+                        <TableCell className="max-w-72">
+                          <div className="truncate font-extrabold">{community.name}</div>
+                          {community.location ? (
+                            <div className="truncate text-[13.5px] text-muted-foreground">{community.location}</div>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="max-w-60 truncate">{community.contactEmail ?? "—"}</TableCell>
+                        <TableCell className="font-bold tabular-nums">{community.documentCount}</TableCell>
+                        <TableCell>{community.createdAt}</TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="outline" size="icon-sm" aria-label={`Actions for ${community.name}`}>
+                                <MoreHorizontal />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48">
+                              <DropdownMenuItem onSelect={() => setDialog({ mode: "edit", community })}>
+                                <Pencil aria-hidden="true" />
+                                Edit
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => openDocuments(community.id)} disabled={opening}>
+                                <Upload aria-hidden="true" />
+                                Upload documents
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem variant="destructive" onSelect={() => setArchiveTarget(community)}>
+                                <Archive aria-hidden="true" />
+                                Archive
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Mobile cards */}
+              <div className="divide-y-[3px] divide-border border-t-[3px] border-border md:hidden">
                 {active.map((community) => (
-                  <TableRow key={community.id}>
-                    <TableCell className="max-w-64 pl-4">
-                      <div className="truncate font-medium">{community.name}</div>
-                      {community.location ? (
-                        <div className="truncate text-xs text-muted-foreground">{community.location}</div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="hidden max-w-56 truncate text-muted-foreground md:table-cell">
-                      {community.contactEmail ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5 tabular-nums">
-                        <FileText className="size-3.5" aria-hidden="true" />
-                        {community.documentCount}
-                      </span>
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">{community.createdAt}</TableCell>
-                    <TableCell className="pr-4 text-right">
+                  <div key={community.id} className="flex flex-col gap-2 px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <b className="block truncate text-base font-extrabold">{community.name}</b>
+                        {community.location ? (
+                          <small className="block truncate text-sm text-muted-foreground">{community.location}</small>
+                        ) : null}
+                      </div>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${community.name}`}>
+                          <Button variant="outline" size="icon-sm" aria-label={`Actions for ${community.name}`}>
                             <MoreHorizontal />
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-44">
+                        <DropdownMenuContent align="end" className="w-48">
                           <DropdownMenuItem onSelect={() => setDialog({ mode: "edit", community })}>
                             <Pencil aria-hidden="true" />
                             Edit
@@ -184,21 +220,35 @@ export function CommunitiesSettings({ orgId, communities }: { orgId: string; com
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                    <dl className="grid grid-cols-[90px_minmax(0,1fr)] gap-y-1 text-sm">
+                      <dt className="text-xs font-extrabold tracking-[0.05em] uppercase text-muted-foreground">
+                        Contact
+                      </dt>
+                      <dd className="truncate">{community.contactEmail ?? "—"}</dd>
+                      <dt className="text-xs font-extrabold tracking-[0.05em] uppercase text-muted-foreground">
+                        Documents
+                      </dt>
+                      <dd className="tabular-nums">{community.documentCount}</dd>
+                      <dt className="text-xs font-extrabold tracking-[0.05em] uppercase text-muted-foreground">
+                        Added
+                      </dt>
+                      <dd>{community.createdAt}</dd>
+                    </dl>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <div className="flex flex-col items-center rounded-lg border border-dashed px-6 py-10 text-center">
-              <div className="flex size-10 items-center justify-center rounded-full bg-muted">
-                <Building2 className="size-5 text-muted-foreground" aria-hidden="true" />
               </div>
-              <h3 className="mt-4 text-sm font-medium">No communities yet</h3>
+            </>
+          ) : (
+            <div className="flex flex-col items-center rounded-lg border-[3px] border-dashed border-border px-6 py-10 text-center">
+              <div className="mb-3 w-24">
+                <Bud mood="wave" className="w-full" />
+              </div>
+              <h3 className="text-lg font-black">No communities yet</h3>
               <p className="mt-1 text-sm text-muted-foreground">
                 Add the HOA you manage, then upload its governing documents.
               </p>
-              <Button className="mt-5" onClick={() => setDialog({ mode: "create" })}>
+              <Button className="mt-4" size="sm" onClick={() => setDialog({ mode: "create" })}>
                 <Plus aria-hidden="true" />
                 Add community
               </Button>
@@ -210,35 +260,37 @@ export function CommunitiesSettings({ orgId, communities }: { orgId: string; com
       {archived.length ? (
         <Card>
           <CardHeader>
-            <CardTitle>Archived</CardTitle>
-            <CardDescription>Hidden from the sidebar. Documents are kept; restore a community to use it again.</CardDescription>
+            <CardTitle className="text-[22px]">Archived</CardTitle>
+            <CardDescription>
+              Hidden from the sidebar. Documents are kept; restore a community to use it again.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <ul className="divide-y rounded-lg border">
-              {archived.map((community) => (
-                <li key={community.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-muted-foreground">{community.name}</div>
-                    <div className="text-xs text-muted-foreground">{documentLabel(community.documentCount)}</div>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => restore(community)}
-                    disabled={restoringId === community.id}
-                  >
-                    <RotateCcw aria-hidden="true" />
-                    {restoringId === community.id ? "Restoring…" : "Restore"}
-                  </Button>
-                </li>
-              ))}
-            </ul>
+          <CardContent className="flex flex-col gap-2.5">
+            {archived.map((community) => (
+              <div
+                key={community.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-[3px] border-border bg-background px-3.5 py-3"
+              >
+                <div className="min-w-0">
+                  <b className="block truncate font-extrabold">{community.name}</b>
+                  <small className="block text-sm text-muted-foreground">{documentLabel(community.documentCount)}</small>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => restore(community)}
+                  disabled={restoringId === community.id}
+                >
+                  <RotateCcw aria-hidden="true" />
+                  {restoringId === community.id ? "Restoring…" : "Restore"}
+                </Button>
+              </div>
+            ))}
           </CardContent>
         </Card>
       ) : null}
 
       <CommunityDialog
-        // Remount per target so the form starts from that community's values.
         key={dialog?.mode === "edit" ? dialog.community.id : (dialog?.mode ?? "closed")}
         state={dialog}
         orgId={orgId}
@@ -329,7 +381,7 @@ function CommunityDialog({
                 : "Add an HOA you manage. You can upload its documents next."}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
+          <div className="grid gap-1.5">
             <Label htmlFor="community-name">Name</Label>
             <Input
               id="community-name"
@@ -342,9 +394,9 @@ function CommunityDialog({
               autoFocus
             />
           </div>
-          <div className="grid gap-2">
+          <div className="grid gap-1.5">
             <Label htmlFor="community-location">
-              Location <span className="font-normal text-muted-foreground">(optional)</span>
+              Location <span className="font-medium text-muted-foreground">(optional)</span>
             </Label>
             <Input
               id="community-location"
@@ -354,9 +406,9 @@ function CommunityDialog({
               maxLength={200}
             />
           </div>
-          <div className="grid gap-2">
+          <div className="grid gap-1.5">
             <Label htmlFor="community-email">
-              Contact email <span className="font-normal text-muted-foreground">(optional)</span>
+              Contact email <span className="font-medium text-muted-foreground">(optional)</span>
             </Label>
             <Input
               id="community-email"

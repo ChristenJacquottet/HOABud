@@ -75,13 +75,19 @@ async function loadDocuments(communityId: string): Promise<LibraryDocument[]> {
 function Body({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 lg:py-8">{children}</div>
+      <div className="mx-auto flex w-full max-w-[1060px] flex-col gap-5 px-3.5 py-5 pb-12 sm:gap-6 sm:px-7 sm:py-7">
+        {children}
+      </div>
     </div>
   );
 }
 
-export default async function DocumentsPage() {
-  const { workspace, community, canManage } = await getAppContext();
+export default async function DocumentsPage({
+  searchParams
+}: {
+  searchParams: Promise<{ preview?: string }>;
+}) {
+  const [{ preview }, { workspace, community, canManage }] = await Promise.all([searchParams, getAppContext()]);
 
   if (!community) {
     return (
@@ -103,16 +109,10 @@ export default async function DocumentsPage() {
   const atLimit = entitlements.readOnly || entitlements.usage.documents >= entitlements.limits.documents;
   const processing = documents.some((document) => isProcessingStatus(document.status));
 
-  const title = (
-    <>
-      Documents <span className="font-normal text-muted-foreground">· {community.name}</span>
-    </>
-  );
-
   const intro = (
     <div>
-      <h2 className="text-base font-medium">Library</h2>
-      <p className="mt-0.5 text-sm text-muted-foreground">
+      <h2 className="text-[32px] leading-none font-black tracking-[-0.035em] sm:text-[34px]">Library</h2>
+      <p className="mt-1.5 max-w-[70ch] text-[15px] text-muted-foreground sm:text-base">
         {canManage
           ? `Governing documents for ${community.name}. Answers in chat come only from documents marked Ready.`
           : `Governing documents your workspace has indexed for ${community.name}.`}
@@ -134,13 +134,13 @@ export default async function DocumentsPage() {
   if (!canManage) {
     return (
       <>
-        <PageHeader title={title} />
+        <PageHeader title="Documents" subtitle={community.name} />
         <AutoRefresh active={processing} />
         <Body>
           {intro}
           {usage}
           {documents.length ? (
-            <DocumentLibrary documents={documents} canManage={false} />
+            <DocumentLibrary documents={documents} canManage={false} initialPreviewId={preview} />
           ) : (
             <NoDocuments communityName={community.name} />
           )}
@@ -158,7 +158,7 @@ export default async function DocumentsPage() {
       disabled={atLimit}
       serverStatuses={serverStatuses}
     >
-      <PageHeader title={title}>
+      <PageHeader title="Documents" subtitle={community.name}>
         <UploadButton />
       </PageHeader>
       <AutoRefresh active={processing} />
@@ -169,11 +169,11 @@ export default async function DocumentsPage() {
           <>
             {atLimit ? null : <Dropzone />}
             <UploadQueue />
-            <DocumentLibrary documents={documents} canManage />
+            <DocumentLibrary documents={documents} canManage initialPreviewId={preview} />
           </>
         ) : (
           <>
-            <Dropzone large />
+            {atLimit ? null : <Dropzone large />}
             <UploadQueue />
           </>
         )}
