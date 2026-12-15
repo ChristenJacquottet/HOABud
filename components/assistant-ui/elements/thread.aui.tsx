@@ -57,6 +57,7 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
+  Mic,
   MicIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -64,6 +65,7 @@ import {
   RefreshCwIcon,
   TriangleAlertIcon,
   Loader2Icon,
+  Square,
   SquareIcon,
   PlayIcon,
   ThumbsDownIcon,
@@ -579,36 +581,41 @@ const ComposerAction: FC = () => {
         // HOA Bud: chat attachments are not supported; documents are uploaded per property.
         <span />
       )}
-      <div className="flex items-center gap-1.5">
-        <AuiIf condition={(s) => s.thread.capabilities.dictation}>
+      <div className="flex items-center gap-2">
+        <AuiIf
+          condition={(s) =>
+            s.thread.capabilities.dictation &&
+            !s.thread.isDisabled &&
+            s.composer.isEditing
+          }
+        >
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate asChild>
-              <TooltipIconButton
-                tooltip="Voice input"
-                side="bottom"
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="aui-composer-dictate text-muted-foreground hover:text-foreground size-7 rounded-full"
-                aria-label="Start voice input"
+                className="aui-composer-dictate inline-flex min-h-11 size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[3px] border-border bg-card text-foreground bb-shadow-sm bb-press-sm hover:bg-[var(--bb-yellow)] hover:text-[#152232] focus-visible:outline-[3px] focus-visible:outline-offset-[2px] focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45"
+                aria-label="Dictate question"
+                title="Dictate your question"
               >
-                <MicIcon className="aui-composer-dictate-icon size-4" />
-              </TooltipIconButton>
+                <Mic className="aui-composer-dictate-icon size-5" aria-hidden="true" />
+              </button>
             </ComposerPrimitive.Dictate>
           </AuiIf>
           <AuiIf condition={(s) => s.composer.dictation != null}>
             <ComposerPrimitive.StopDictation asChild>
-              <TooltipIconButton
-                tooltip="Stop dictation"
-                side="bottom"
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="aui-composer-stop-dictation text-destructive size-7 rounded-full"
-                aria-label="Stop voice input"
+                className="aui-composer-stop-dictation inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-[3px] border-border bg-[var(--bb-yellow)] px-3 text-sm font-extrabold text-[#152232] bb-shadow-sm bb-press-sm focus-visible:outline-[3px] focus-visible:outline-offset-[2px] focus-visible:outline-ring"
+                aria-label="Stop dictation"
+                title="Stop dictation"
               >
-                <SquareIcon className="aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current" />
-              </TooltipIconButton>
+                <Square
+                  className="aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                <span className="hidden sm:inline">Listening</span>
+                <span className="sr-only sm:hidden">Listening</span>
+              </button>
             </ComposerPrimitive.StopDictation>
           </AuiIf>
         </AuiIf>

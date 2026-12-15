@@ -1,10 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import type { UIMessage } from "ai";
-import { AssistantRuntimeProvider } from "@assistant-ui/react";
+import { AssistantRuntimeProvider, WebSpeechDictationAdapter } from "@assistant-ui/react";
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/ai-sdk";
 import { PageHeader } from "@/components/app/page-header";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
@@ -39,6 +39,11 @@ type PropertyChatProps = {
   readyDocuments: number;
   canManage: boolean;
 };
+
+const subscribeNoop = () => () => {};
+const getDictationSupported = () =>
+  typeof window !== "undefined" && WebSpeechDictationAdapter.isSupported();
+const getServerDictationSupported = () => false;
 
 const SUGGESTIONS = [
   "Can residents park trailers or boats in driveways?",
@@ -126,6 +131,27 @@ export function PropertyChat({
   const { upsert } = useConversations();
   const [largeText, setLargeText] = useState(false);
 
+  // Detect browser Web Speech API after hydration so SSR never throws or mismatches.
+  const canDictate = useSyncExternalStore(
+    subscribeNoop,
+    getDictationSupported,
+    getServerDictationSupported
+  );
+
+  const adapters = useMemo(
+    () =>
+      canDictate
+        ? {
+            dictation: new WebSpeechDictationAdapter({
+              language: "en-US",
+              continuous: true,
+              interimResults: true
+            })
+          }
+        : undefined,
+    [canDictate]
+  );
+
   const transport = useMemo(
     () =>
       new AssistantChatTransport<UIMessage>({
@@ -147,6 +173,7 @@ export function PropertyChat({
     id: conversationId,
     messages: initialMessages,
     transport,
+    adapters,
     onFinish: () => {
       const path = `/chat/${conversationId}`;
       if (window.location.pathname !== path) {
