@@ -22,12 +22,7 @@ const courierPrime = Courier_Prime({
 
 export const metadata: Metadata = {
   title: "HOA Bud",
-  description: "HOA Bud is your little buddy. Ask it anything about your community's rules.",
-  icons: {
-    icon: "/assets/hoa-bud-logo.png",
-    shortcut: "/assets/hoa-bud-logo.png",
-    apple: "/assets/hoa-bud-logo.png"
-  }
+  description: "HOA Bud is your little buddy. Ask it anything about your community's rules."
 };
 
 export default function RootLayout({
