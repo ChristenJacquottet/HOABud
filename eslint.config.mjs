@@ -13,6 +13,8 @@ export default defineConfig([
     // Vendored shadcn / assistant-ui registry components.
     "components/ui/**",
     "components/assistant-ui/**",
-    "hooks/**"
+    "hooks/**",
+    // Untracked design reference mockups.
+    "brainstorm/**"
   ])
 ]);
