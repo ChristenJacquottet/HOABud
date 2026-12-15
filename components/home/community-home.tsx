@@ -6,9 +6,12 @@ import { useRouter } from "next/navigation";
 import { Bud } from "@/components/bud";
 import { DocumentStatusBadge } from "@/components/documents/document-status-badge";
 import { documentState, formatBytes, type LibraryDocument } from "@/components/documents/types";
+import { BoardNotesSection } from "@/components/home/board-notes-section";
+import { BudNoticesCard } from "@/components/home/bud-notices-card";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import type { DocumentType } from "@/lib/documents/doc-types";
 import { cn } from "@/lib/utils";
 
 const QUICK_PROMPTS = [
@@ -23,7 +26,13 @@ export type HomeChatItem = {
   updatedLabel: string;
 };
 
+export type HomeDocumentItem = LibraryDocument & {
+  docType: DocumentType | null;
+  effectiveDate: string | null;
+};
+
 type CommunityHomeProps = {
+  propertyId: string;
   firstName: string | null;
   communityName: string;
   readOnly: boolean;
@@ -36,16 +45,19 @@ type CommunityHomeProps = {
     seatsUsed: number;
     seatsLimit: number;
   };
-  recentDocuments: LibraryDocument[];
+  allDocuments: HomeDocumentItem[];
+  recentDocuments: HomeDocumentItem[];
   recentChats: HomeChatItem[];
 };
 
 export function CommunityHome({
+  propertyId,
   firstName,
   communityName,
   readOnly,
   canManage,
   stats,
+  allDocuments,
   recentDocuments,
   recentChats
 }: CommunityHomeProps) {
@@ -143,6 +155,9 @@ export function CommunityHome({
           </div>
         </div>
 
+        {/* Real-data operational notices from Bud */}
+        <BudNoticesCard docs={allDocuments} communityName={communityName} canManage={canManage} />
+
         {/* Recent documents & Recent chats */}
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           <Card className="gap-0 p-5">
@@ -227,6 +242,9 @@ export function CommunityHome({
             </ul>
           </Card>
         </div>
+
+        {/* Saved for the board & Still to check */}
+        <BoardNotesSection propertyId={propertyId} propertyName={communityName} />
       </div>
     </div>
   );

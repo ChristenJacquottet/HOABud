@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/app/page-header";
 import { AutoRefresh } from "@/components/documents/auto-refresh";
-import { DocumentLibrary } from "@/components/documents/document-library";
+import { DocumentLibrary, type DocumentLibraryItem } from "@/components/documents/document-library";
 import { NoCommunity, NoDocuments } from "@/components/documents/empty-states";
 import { PlanUsage } from "@/components/documents/plan-usage";
-import { isProcessingStatus, type LibraryDocument } from "@/components/documents/types";
+import { isProcessingStatus } from "@/components/documents/types";
 import { Dropzone, UploadButton, UploadQueue } from "@/components/documents/upload-controls";
 import { DocumentUploadProvider } from "@/components/documents/upload-provider";
 import { getAppContext } from "@/lib/app/context";
 import { getEntitlements } from "@/lib/billing/entitlements";
+import { parseDocumentType } from "@/lib/documents/doc-types";
 import { createSupabaseAdminClient, createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Documents · HOA Bud" };
@@ -20,13 +21,28 @@ function count(value: unknown) {
   return Number.isFinite(number) && number > 0 ? Math.round(number) : 0;
 }
 
-async function loadDocuments(communityId: string): Promise<LibraryDocument[]> {
+type RawDocumentRow = {
+  id: string;
+  name: string;
+  status: string;
+  chunk_count: number;
+  error_message: string | null;
+  created_at: string;
+  size_bytes: number;
+  metadata: Record<string, unknown> | null;
+  doc_type?: string | null;
+  effective_date?: string | null;
+};
+
+async function loadDocuments(communityId: string): Promise<DocumentLibraryItem[]> {
   // User-scoped client: RLS limits rows to communities the user belongs to.
   const supabase = await createSupabaseServerClient();
+  const documentSelect: string =
+    "id, name, status, chunk_count, error_message, created_at, size_bytes, metadata, doc_type, effective_date";
   const [{ data: documentRows }, { data: jobRows }] = await Promise.all([
     supabase
       .from("documents")
-      .select("id, name, status, chunk_count, error_message, created_at, size_bytes, metadata")
+      .select(documentSelect)
       .eq("property_id", communityId)
       .neq("status", "uploading")
       .order("created_at", { ascending: false }),
@@ -52,7 +68,7 @@ async function loadDocuments(communityId: string): Promise<LibraryDocument[]> {
     });
   }
 
-  return (documentRows ?? []).map((row) => {
+  return ((documentRows ?? []) as unknown as RawDocumentRow[]).map((row) => {
     const metadata = (row.metadata ?? {}) as Record<string, unknown>;
     const job = latestJob.get(row.id) ?? null;
     const totalPages = count(metadata.total_pages);
@@ -67,7 +83,9 @@ async function loadDocuments(communityId: string): Promise<LibraryDocument[]> {
       ocrPages: count(metadata.ocr_pages),
       unreadablePages: count(metadata.unreadable_pages),
       error: row.error_message ?? job?.errorMessage ?? null,
-      job: job ? { status: job.status, attempts: job.attempts, maxAttempts: job.maxAttempts } : null
+      job: job ? { status: job.status, attempts: job.attempts, maxAttempts: job.maxAttempts } : null,
+      docType: parseDocumentType(row.doc_type),
+      effectiveDate: typeof row.effective_date === "string" ? row.effective_date : null
     };
   });
 }

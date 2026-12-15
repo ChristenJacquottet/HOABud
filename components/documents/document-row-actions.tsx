@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Loader2, MoreHorizontal, RotateCw, Trash2 } from "lucide-react";
+import { Loader2, MoreHorizontal, RotateCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteDocument, retryDocument } from "@/app/(app)/documents/actions";
 import {
@@ -25,11 +25,13 @@ import {
 export function DocumentRowActions({
   documentId,
   name,
-  canRetry
+  canRetry,
+  onEditDetails
 }: {
   documentId: string;
   name: string;
   canRetry: boolean;
+  onEditDetails?: () => void;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isRetrying, startRetry] = useTransition();
@@ -65,6 +67,15 @@ export function DocumentRowActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
+          {onEditDetails ? (
+            <>
+              <DropdownMenuItem onSelect={onEditDetails}>
+                <SlidersHorizontal aria-hidden="true" />
+                Edit details
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
           {canRetry ? (
             <>
               <DropdownMenuItem onSelect={retry}>
