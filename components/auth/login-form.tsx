@@ -22,20 +22,20 @@ export function LoginForm({ next, notice }: { next: string; notice?: string | nu
   }, [error, authBud]);
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-5">
       {notice && !error ? <FormAlert variant="info">{notice}</FormAlert> : null}
 
       <SocialAuthButtons next={next} />
 
-      <div className="flex items-center gap-3" role="separator">
-        <span className="h-[2px] flex-1 bg-border/30" aria-hidden="true" />
-        <span className="text-xs font-extrabold tracking-[0.06em] text-muted-foreground uppercase">
+      <div className="my-0.5 flex items-center gap-3" role="separator">
+        <span className="h-[2px] flex-1 bg-border/25" aria-hidden="true" />
+        <span className="rounded-[6px] border-2 border-border/20 bg-secondary px-2.5 py-0.5 text-[11px] font-extrabold tracking-[0.06em] text-muted-foreground uppercase">
           or use email &amp; password
         </span>
-        <span className="h-[2px] flex-1 bg-border/30" aria-hidden="true" />
+        <span className="h-[2px] flex-1 bg-border/25" aria-hidden="true" />
       </div>
 
-      <form action={action} className="flex flex-col gap-3">
+      <form action={action} className="flex flex-col gap-3.5">
         <input type="hidden" name="next" value={next} />
         {error ? <FormAlert>{error}</FormAlert> : null}
 

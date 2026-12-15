@@ -2,7 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { Bud, type BudMood } from "@/components/bud";
 import { Logo } from "@/components/logo";
 
@@ -75,20 +74,33 @@ export function AuthShell({
     <AuthBudContext.Provider value={{ setMood, flashMood }}>
       <div className="grid min-h-svh w-full grid-cols-1 bg-background text-foreground lg:grid-cols-2">
         {/* Form side */}
-        <div className="relative order-2 flex min-w-0 flex-col justify-center px-5 py-6 sm:px-8 sm:py-8 lg:order-1 lg:px-10 lg:py-6">
+        <div className="relative order-2 flex min-w-0 flex-col justify-center px-5 py-6 sm:px-8 sm:py-8 lg:order-1 lg:px-10 lg:py-7 xl:pt-16">
           <div className="mx-auto flex w-full max-w-[440px] flex-col">
-            <div className="flex items-center gap-3.5">
+            <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6 lg:mb-7">
+              <AuthBrand height={46} />
               <Link
                 href="/"
-                aria-label="Back to site"
-                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border-[3px] border-border bg-card text-foreground outline-none bb-shadow-sm bb-press-sm hover:bg-[var(--bb-yellow)] hover:text-[#152232] focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ring xl:absolute xl:top-6 xl:left-6"
+                className="group inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border-[3px] border-border bg-card px-3.5 text-sm font-extrabold tracking-[-0.01em] text-foreground outline-none bb-shadow-sm bb-press-sm hover:bg-[var(--bb-yellow)] hover:text-[#152232] focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ring xl:absolute xl:top-6 xl:left-6"
               >
-                <ArrowLeft className="size-5 stroke-[2.75]" aria-hidden="true" />
+                <svg
+                  viewBox="0 0 22 20"
+                  fill="none"
+                  aria-hidden="true"
+                  className="size-4.5 shrink-0 transition-transform duration-100 ease-linear group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0"
+                >
+                  <path
+                    d="M19 10H4.5M10 4L3.5 10L10 16"
+                    stroke="currentColor"
+                    strokeWidth="3.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span>Back home</span>
               </Link>
-              <AuthBrand height={46} />
             </div>
 
-            <main className="mt-4 flex flex-col gap-4">
+            <main className="flex flex-col gap-5">
               <div className="flex flex-col gap-1.5">
                 <h1 className="text-balance text-[clamp(1.75rem,2.4vw,2.2rem)] leading-[1.08] font-black tracking-[-0.04em]">
                   {title}
@@ -96,7 +108,7 @@ export function AuthShell({
                 {description ? <p className="text-[15px] leading-snug text-muted-foreground">{description}</p> : null}
               </div>
               {children}
-              {footer ? <div className="text-[15px] text-muted-foreground">{footer}</div> : null}
+              {footer ? <div className="pt-1 text-[15px] text-muted-foreground">{footer}</div> : null}
             </main>
           </div>
         </div>
