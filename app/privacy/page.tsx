@@ -80,7 +80,7 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection id="personal-info-in-documents" title="3. Personal information inside HOA documents">
+      <LegalSection id="personal-info-in-documents" title="3. Personal information inside HOA documents" isKey>
         <p>
           Governing documents, minutes and similar records can include owners&rsquo; names, lot numbers, addresses or
           other personal information. You control what you upload. Please upload only what you need to answer

@@ -1,133 +1,121 @@
-import type { ReactNode } from "react";
-import Image from "next/image";
-import Link from "next/link";
-import { BookOpenCheck, FileText, Quote, ShieldCheck } from "lucide-react";
+"use client";
 
-/** HOA Bud wordmark used on auth and onboarding screens. */
-export function AuthBrand({ href = "/" }: { href?: string }) {
-  return (
-    <Link
-      href={href}
-      className="inline-flex items-center gap-2 rounded-md text-sm font-semibold tracking-tight text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <Image src="/assets/hoa-bud-logo.png" alt="" width={28} height={28} className="size-7 rounded-md" priority />
-      <span>HOA Bud</span>
-    </Link>
-  );
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { Bud, type BudMood } from "@/components/bud";
+import { Logo } from "@/components/logo";
+
+type AuthBudContextValue = {
+  setMood: (mood: BudMood) => void;
+  flashMood: (mood: BudMood, durationMs?: number) => void;
+};
+
+const AuthBudContext = createContext<AuthBudContextValue | null>(null);
+
+export function useAuthBud() {
+  return useContext(AuthBudContext);
 }
 
-const HIGHLIGHTS = [
-  {
-    icon: FileText,
-    title: "Upload governing documents",
-    description: "CC&Rs, bylaws, rules and amendments. Scanned PDFs work too."
-  },
-  {
-    icon: BookOpenCheck,
-    title: "Answers cited to the page",
-    description: "Every answer comes from your documents, with the page to check it."
-  },
-  {
-    icon: ShieldCheck,
-    title: "Private to your workspace",
-    description: "Invite your team with roles. Owners and admins manage access."
-  }
-];
-
-/** Right-hand panel: what HOA Bud does, with a small example answer. */
-function AuthAside() {
-  return (
-    <aside className="relative hidden w-[46%] max-w-2xl shrink-0 flex-col justify-between overflow-hidden border-l bg-muted/50 px-10 py-10 lg:flex xl:px-14">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-32 -right-32 size-96 rounded-full bg-primary/10 blur-3xl"
-      />
-      <p className="relative text-xs font-medium tracking-wide text-muted-foreground uppercase">
-        For community association managers
-      </p>
-
-      <div className="relative flex flex-col gap-8">
-        <figure className="rounded-xl border bg-card p-5 text-card-foreground shadow-sm">
-          <div className="flex items-start gap-3">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Quote className="size-3.5" aria-hidden="true" />
-            </span>
-            <div className="flex min-w-0 flex-col gap-3">
-              <p className="text-sm font-medium">Can owners rent their homes on a short-term basis?</p>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                No. Leases must be for an initial term of at least 12 months, and the entire unit must be leased.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs text-muted-foreground">
-                  <FileText className="size-3" aria-hidden="true" />
-                  Declaration of CC&amp;Rs · p. 14
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-md border bg-background px-2 py-1 text-xs text-muted-foreground">
-                  <FileText className="size-3" aria-hidden="true" />
-                  Second Amendment · p. 2
-                </span>
-              </div>
-            </div>
-          </div>
-          <figcaption className="sr-only">Example answer with page citations</figcaption>
-        </figure>
-
-        <ul className="flex flex-col gap-5">
-          {HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
-            <li key={title} className="flex gap-3">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border bg-background text-primary">
-                <Icon className="size-4" aria-hidden="true" />
-              </span>
-              <div className="flex flex-col gap-0.5">
-                <p className="text-sm font-medium">{title}</p>
-                <p className="text-sm text-muted-foreground">{description}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <p className="relative text-xs text-muted-foreground">14-day free trial: 5 communities, 50 PDFs, 150 questions. No card.</p>
-    </aside>
-  );
+/** HOA Bud wordmark used on auth and onboarding screens. */
+export function AuthBrand({ href = "/", height = 42 }: { href?: string; height?: number }) {
+  return <Logo href={href} height={height} />;
 }
 
 type AuthShellProps = {
   title: string;
   description?: ReactNode;
   children: ReactNode;
-  /** Small print under the form, e.g. "Don't have an account? Sign up". */
+  /** Small print under the form, e.g. "Don't have an account? Create one". */
   footer?: ReactNode;
+  /** Headline & subline inside Bud's tilted yellow quote card. */
+  quote?: [string, string];
+  /** Initial mood for Bud in the blue side panel. */
+  initialMood?: BudMood;
 };
 
-/** Split authentication layout: form on the left, product panel on large screens. */
-export function AuthShell({ title, description, children, footer }: AuthShellProps) {
+/** Split Bold Buddy authentication layout: form on the left, live Bud panel on the right (top banner on mobile). */
+export function AuthShell({
+  title,
+  description,
+  children,
+  footer,
+  quote = ["“Where does it say that?”", "I'll show you the page."],
+  initialMood = "idle"
+}: AuthShellProps) {
+  const [mood, setMoodState] = useState<BudMood>(initialMood);
+  const timerRef = useRef<number | null>(null);
+
+  const setMood = useCallback((next: BudMood) => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setMoodState(next);
+  }, []);
+
+  const flashMood = useCallback(
+    (next: BudMood, durationMs = 1200) => {
+      setMood(next);
+      timerRef.current = window.setTimeout(() => {
+        setMoodState(initialMood);
+        timerRef.current = null;
+      }, durationMs);
+    },
+    [initialMood, setMood]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
   return (
-    <div className="flex min-h-svh w-full bg-background text-foreground">
-      <div className="flex min-w-0 flex-1 flex-col px-6 py-6 sm:px-10">
-        <header className="flex h-8 items-center">
-          <AuthBrand />
-        </header>
-
-        <main className="flex flex-1 flex-col justify-center">
-          <div className="mx-auto flex w-full max-w-sm flex-col gap-6 py-10">
-            <div className="flex flex-col gap-1.5">
-              <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-              {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+    <AuthBudContext.Provider value={{ setMood, flashMood }}>
+      <div className="grid min-h-svh w-full grid-cols-1 bg-background text-foreground lg:grid-cols-2">
+        {/* Form side */}
+        <div className="order-2 flex min-w-0 flex-col justify-center px-5 py-8 sm:px-8 lg:order-1 lg:px-10 lg:py-10">
+          <div className="mx-auto flex w-full max-w-[440px] flex-col">
+            <div className="self-start">
+              <AuthBrand height={56} />
             </div>
-            {children}
-            {footer ? <div className="text-sm text-muted-foreground">{footer}</div> : null}
-          </div>
-        </main>
 
-        <footer className="flex h-8 items-center justify-between gap-4 text-xs text-muted-foreground">
-          <span>&copy; {new Date().getFullYear()} HOA Bud</span>
-          <Link href="/" className="hover:text-foreground">
-            Back to site
-          </Link>
-        </footer>
+            <main className="mt-8 flex flex-col gap-6 lg:mt-10">
+              <div className="flex flex-col gap-2">
+                <h1 className="text-balance text-[32px] leading-[1.05] font-black tracking-[-0.04em] sm:text-[44px]">
+                  {title}
+                </h1>
+                {description ? <p className="text-[17px] leading-snug text-muted-foreground">{description}</p> : null}
+              </div>
+              {children}
+              {footer ? <div className="text-[15px] text-muted-foreground">{footer}</div> : null}
+            </main>
+
+            <footer className="mt-8 text-sm text-muted-foreground">
+              &copy; {new Date().getFullYear()} HOA Bud &middot;{" "}
+              <Link
+                href="/"
+                className="font-extrabold text-foreground underline decoration-2 underline-offset-3 hover:opacity-80"
+              >
+                Back to site
+              </Link>
+            </footer>
+          </div>
+        </div>
+
+        {/* Blue Bud side panel (compact top banner on mobile) */}
+        <aside className="order-1 flex flex-row items-center justify-start gap-4 border-b-[4px] border-border bg-[var(--bb-blue)] px-5 py-4 text-[#152232] lg:order-2 lg:flex-col lg:justify-center lg:gap-7 lg:border-b-0 lg:border-l-[4px] lg:p-12">
+          <div className="w-16 shrink-0 lg:w-[min(240px,45%)]">
+            <Bud mood={mood} sticker className="w-full [--bud-ink:#152232]" />
+          </div>
+          <div className="max-w-none rounded-lg border-[3px] border-[#152232] bg-[var(--bb-yellow)] px-3.5 py-2.5 text-left text-lg leading-tight font-black tracking-[-0.025em] text-[#152232] shadow-[4px_4px_0_#152232] lg:max-w-[22ch] lg:rotate-[1.5deg] lg:px-5 lg:py-3.5 lg:text-center lg:text-[clamp(1.5rem,2.4vw,2.1rem)] motion-reduce:rotate-0">
+            <p>{quote[0]}</p>
+            <small className="mt-1 block text-sm font-medium tracking-normal text-[#152232] lg:mt-2.5 lg:text-[17px]">
+              {quote[1]}
+            </small>
+          </div>
+        </aside>
       </div>
-      <AuthAside />
-    </div>
+    </AuthBudContext.Provider>
   );
 }

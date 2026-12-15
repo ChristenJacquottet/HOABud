@@ -11,9 +11,13 @@ export default function ForgotPasswordPage() {
     <AuthShell
       title="Reset your password"
       description="Enter the email you sign in with and we'll send you a link to choose a new password."
+      quote={["Happens to the best of us.", "I'll send a link."]}
       footer={
-        <Link href="/login" className="inline-flex items-center gap-1.5 font-medium text-foreground hover:underline underline-offset-4">
-          <ArrowLeft className="size-3.5" aria-hidden="true" />
+        <Link
+          href="/login"
+          className="inline-flex items-center gap-1.5 font-extrabold text-foreground underline decoration-2 underline-offset-3"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
           Back to sign in
         </Link>
       }
