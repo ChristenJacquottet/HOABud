@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import type { UIMessage } from "ai";
@@ -14,6 +14,19 @@ import { DocumentPanelLayout } from "@/components/chat/document-panel";
 import { takePendingQuestion } from "@/components/chat/pending-question";
 import { conversationTitle } from "@/lib/chat/messages";
 import { cn } from "@/lib/utils";
+
+export type PropertyChatContextValue = {
+  propertyId: string;
+  propertyName: string;
+  conversationId: string;
+};
+
+const PropertyChatContext = createContext<PropertyChatContextValue | null>(null);
+
+/** Exposes active community + conversation metadata to chat message actions. */
+export function usePropertyChatContext() {
+  return useContext(PropertyChatContext);
+}
 
 type PropertyChatProps = {
   propertyId: string;
@@ -164,28 +177,35 @@ export function PropertyChat({
     [propertyName, readyDocuments, canManage, runtime]
   );
 
+  const chatContext = useMemo(
+    () => ({ propertyId, propertyName, conversationId }),
+    [propertyId, propertyName, conversationId]
+  );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <DocumentPanelLayout>
-        <PageHeader title={headerTitle} subtitle={headerSubtitle}>
-          <button
-            type="button"
-            aria-pressed={largeText}
-            onClick={() => setLargeText((value) => !value)}
-            className={cn(
-              "inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border-[3px] border-border px-3 text-sm font-extrabold bb-shadow-sm bb-press-sm",
-              largeText
-                ? "bg-[var(--bb-yellow)] text-[#152232]"
-                : "bg-card text-card-foreground hover:bg-muted"
-            )}
-          >
-            Aa<span className="hidden sm:inline"> Larger text</span>
-          </button>
-        </PageHeader>
-        <div className={cn("min-h-0 flex-1", largeText && "text-[19px] [&_.aui-md-p]:text-[19px] [&_.aui-md-li]:text-[19px]")}>
-          <Thread components={components} autoFocus />
-        </div>
-      </DocumentPanelLayout>
+      <PropertyChatContext.Provider value={chatContext}>
+        <DocumentPanelLayout>
+          <PageHeader title={headerTitle} subtitle={headerSubtitle}>
+            <button
+              type="button"
+              aria-pressed={largeText}
+              onClick={() => setLargeText((value) => !value)}
+              className={cn(
+                "inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border-[3px] border-border px-3 text-sm font-extrabold bb-shadow-sm bb-press-sm",
+                largeText
+                  ? "bg-[var(--bb-yellow)] text-[#152232]"
+                  : "bg-card text-card-foreground hover:bg-muted"
+              )}
+            >
+              Aa<span className="hidden sm:inline"> Larger text</span>
+            </button>
+          </PageHeader>
+          <div className={cn("min-h-0 flex-1", largeText && "text-[19px] [&_.aui-md-p]:text-[19px] [&_.aui-md-li]:text-[19px]")}>
+            <Thread components={components} autoFocus />
+          </div>
+        </DocumentPanelLayout>
+      </PropertyChatContext.Provider>
     </AssistantRuntimeProvider>
   );
 }

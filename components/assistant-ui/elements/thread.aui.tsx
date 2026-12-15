@@ -7,6 +7,7 @@ import {
 } from "@/components/assistant-ui/elements/attachment.aui";
 import { File, getFileHref } from "@/components/assistant-ui/elements/file";
 import { MessageSources } from "@/components/chat/message-sources";
+import { AnswerWorkflowActions } from "@/components/chat/answer-workflow-actions";
 import { Bud, type BudMood } from "@/components/bud";
 import Link from "next/link";
 import { ThreadFollowupSuggestions } from "@/components/assistant-ui/elements/follow-up-suggestions.aui";
@@ -880,6 +881,7 @@ const AssistantActionBar: FC = () => {
           Retry
         </Button>
       </ActionBarPrimitive.Reload>
+      <AnswerWorkflowActions />
     </ActionBarPrimitive.Root>
   );
 };
