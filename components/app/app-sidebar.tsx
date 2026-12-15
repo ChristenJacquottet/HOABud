@@ -18,6 +18,7 @@ import {
 import { deleteConversation, renameConversation, selectCommunity, selectWorkspace } from "@/app/(app)/actions";
 import { AccountMenu } from "@/components/app/account-menu";
 import { useConversations } from "@/components/app/conversations-store";
+import { Bud } from "@/components/bud";
 import { Logo } from "@/components/logo";
 import {
   DropdownMenu,
@@ -39,8 +40,10 @@ import {
   SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail
+  SidebarRail,
+  useSidebar
 } from "@/components/ui/sidebar";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -83,26 +86,39 @@ function CommunitySwitcher({
   canManage
 }: Pick<AppSidebarProps, "workspaces" | "workspace" | "communities" | "community" | "canManage">) {
   const [isPending, startTransition] = useTransition();
+  const { isMobile, state } = useSidebar();
+  const communityLabel = community?.name ?? workspace.name;
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <SidebarMenuButton
-          size="lg"
-          variant="outline"
-          className="h-auto min-h-14 border-[3px] border-border bg-card px-2.5 py-2 text-card-foreground bb-shadow-sm hover:bg-card data-[state=open]:bg-card"
-          disabled={isPending}
-        >
-          <span className="grid size-9 shrink-0 place-items-center rounded-[6px] border-2 border-border bg-[var(--bb-yellow)] text-xs font-black text-[#152232]">
-            {initials(community?.name ?? workspace.name)}
-          </span>
-          <div className="grid min-w-0 flex-1 text-left leading-tight">
-            <span className="truncate text-[15px] font-extrabold">{community?.name ?? "No community yet"}</span>
-            <span className="truncate text-xs font-medium text-muted-foreground">{workspace.name}</span>
-          </div>
-          <ChevronDown className="size-4 shrink-0 text-foreground" aria-hidden="true" />
-        </SidebarMenuButton>
-      </DropdownMenuTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton
+              size="lg"
+              variant="outline"
+              aria-label={`Switch community (${communityLabel})`}
+              className="h-auto min-h-14 border-[3px] border-border bg-card px-2.5 py-2 text-card-foreground bb-shadow-sm hover:bg-card data-[state=open]:bg-card group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:min-h-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:shadow-none"
+              disabled={isPending}
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-[6px] border-2 border-border bg-[var(--bb-yellow)] text-xs font-black text-[#152232] group-data-[collapsible=icon]:size-8">
+                {initials(communityLabel)}
+              </span>
+              <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate text-[15px] font-extrabold">{community?.name ?? "No community yet"}</span>
+                <span className="truncate text-xs font-medium text-muted-foreground">{workspace.name}</span>
+              </div>
+              <ChevronDown
+                className="size-4 shrink-0 text-foreground group-data-[collapsible=icon]:hidden"
+                aria-hidden="true"
+              />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent side="right" align="center" hidden={state !== "collapsed" || isMobile}>
+          {communityLabel}
+        </TooltipContent>
+      </Tooltip>
       <DropdownMenuContent className="w-(--radix-dropdown-menu-trigger-width) min-w-60" align="start">
         <DropdownMenuLabel>Communities</DropdownMenuLabel>
         {communities.map((item) => (
@@ -275,11 +291,18 @@ export function AppSidebar(props: AppSidebarProps) {
 
   return (
     <Sidebar collapsible="icon" variant="sidebar">
-      <SidebarHeader className="gap-3.5 px-3 pt-4 pb-2">
+      <SidebarHeader className="gap-3.5 px-3 pt-4 pb-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-1.5">
         <div className="px-1.5 group-data-[collapsible=icon]:hidden">
           <Logo href="/dashboard" height={38} />
         </div>
-        <SidebarMenu className="gap-1.5">
+        <Link
+          href="/dashboard"
+          aria-label="HOA Bud home"
+          className="hidden size-9 items-center justify-center rounded-lg hover:bg-card focus-visible:outline-[3px] focus-visible:outline-offset-[2px] focus-visible:outline-ring group-data-[collapsible=icon]:flex"
+        >
+          <Bud mood="logo" className="h-7 w-auto" />
+        </Link>
+        <SidebarMenu className="gap-1.5 group-data-[collapsible=icon]:items-center">
           <SidebarMenuItem className="mb-1">
             <CommunitySwitcher
               workspaces={props.workspaces}
@@ -293,7 +316,7 @@ export function AppSidebar(props: AppSidebarProps) {
             <SidebarMenuButton asChild tooltip="Home" isActive={pathname === "/dashboard"}>
               <Link href="/dashboard">
                 <Home aria-hidden="true" />
-                <span>Home</span>
+                <span className="group-data-[collapsible=icon]:hidden">Home</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -301,7 +324,7 @@ export function AppSidebar(props: AppSidebarProps) {
             <SidebarMenuButton asChild tooltip="Ask Bud" isActive={pathname === "/chat"}>
               <Link href="/chat">
                 <SquarePen aria-hidden="true" />
-                <span>Ask Bud</span>
+                <span className="group-data-[collapsible=icon]:hidden">Ask Bud</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -309,9 +332,11 @@ export function AppSidebar(props: AppSidebarProps) {
             <SidebarMenuButton asChild tooltip="Documents" isActive={pathname.startsWith("/documents")}>
               <Link href="/documents">
                 <FileText aria-hidden="true" />
-                <span className="flex-1 truncate">Documents</span>
+                <span className="flex-1 truncate group-data-[collapsible=icon]:hidden">Documents</span>
                 {props.documentCount > 0 ? (
-                  <span className="ml-auto text-xs font-extrabold opacity-80 tabular-nums">{props.documentCount}</span>
+                  <span className="ml-auto text-xs font-extrabold opacity-80 tabular-nums group-data-[collapsible=icon]:hidden">
+                    {props.documentCount}
+                  </span>
                 ) : null}
               </Link>
             </SidebarMenuButton>
@@ -328,14 +353,14 @@ export function AppSidebar(props: AppSidebarProps) {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="gap-2 px-3 pb-3.5">
-        <SidebarMenu className="gap-1.5">
+      <SidebarFooter className="gap-2 px-3 pb-3.5 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-1.5">
+        <SidebarMenu className="gap-1.5 group-data-[collapsible=icon]:items-center">
           {props.canManage ? (
             <SidebarMenuItem>
               <SidebarMenuButton asChild tooltip="Settings" isActive={pathname.startsWith("/settings")}>
                 <Link href="/settings">
                   <Settings aria-hidden="true" />
-                  <span>Settings</span>
+                  <span className="group-data-[collapsible=icon]:hidden">Settings</span>
                 </Link>
               </SidebarMenuButton>
             </SidebarMenuItem>

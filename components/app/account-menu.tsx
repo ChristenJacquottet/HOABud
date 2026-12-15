@@ -95,9 +95,15 @@ function SidebarAccountTrigger({
           <SidebarMenuButton
             size="lg"
             aria-label={ariaLabel}
-            className="min-h-12 px-2 hover:bg-card data-[state=open]:bg-card"
+            className="min-h-12 px-2 hover:bg-card data-[state=open]:bg-card group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:min-h-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
           >
-            <UserAvatar displayName={displayName} email={email} avatarUrl={avatarUrl} size="md" />
+            <UserAvatar
+              displayName={displayName}
+              email={email}
+              avatarUrl={avatarUrl}
+              size="md"
+              className="group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:text-xs"
+            />
             <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
               <span className="truncate text-sm font-extrabold">{primaryLabel}</span>
               {displayName && email ? (
