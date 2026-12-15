@@ -31,7 +31,7 @@
 
   /* Wordmark font: change this single variable to swap the logo typeface
      (Archivo by default; candidates: Fredoka, Bricolage Grotesque, Nunito). */
-  --font-wordmark: var(--font-sans);
+  --font-wordmark: var(--font-archivo);
 
   /* Shadcn semantic tokens */
   --background: var(--bb-bg);
@@ -113,10 +113,10 @@
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
-  --font-doc: var(--font-doc);
-  --font-mono: var(--font-doc);
+  --font-heading: var(--font-archivo), system-ui, sans-serif;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-doc: var(--font-courier-prime), "Courier New", monospace;
+  --font-mono: var(--font-courier-prime), "Courier New", monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -185,7 +185,7 @@
   }
 
   html {
-    font-family: var(--font-sans), system-ui, sans-serif;
+    font-family: var(--font-archivo), system-ui, sans-serif;
     scroll-behavior: smooth;
   }
 
@@ -222,7 +222,7 @@
 
 @layer utilities {
   .font-doc {
-    font-family: var(--font-doc), "Courier New", monospace;
+    font-family: var(--font-courier-prime), "Courier New", monospace;
   }
 
   .bb-shadow {
@@ -371,7 +371,7 @@
 }
 
 .bud-extras text {
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-archivo), system-ui, sans-serif;
   font-weight: 900;
   font-size: 58px;
   line-height: 1;

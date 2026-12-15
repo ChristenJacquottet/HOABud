@@ -9,7 +9,7 @@ import { Bud } from "@/components/bud";
 const archivo = Archivo({
   subsets: ["latin"],
   weight: ["500", "700", "800", "900"],
-  variable: "--font-sans",
+  variable: "--font-archivo",
   display: "swap"
 });
 
