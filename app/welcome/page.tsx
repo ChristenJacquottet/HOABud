@@ -7,10 +7,12 @@ import { Bud } from "@/components/bud";
 import {
   CommunityForm,
   InvitationList,
+  SampleWorkspaceCard,
   WorkspaceForm,
   type PendingInvitation
 } from "@/components/auth/welcome-forms";
 import { getAuthedContext, isManagerRole, type OrgRole } from "@/lib/auth/access";
+import { getUserAvatarUrl, getUserDisplayName } from "@/lib/auth/user-display";
 import { WORKSPACE_COOKIE } from "@/lib/app/context";
 import { ensureUserProfile } from "@/lib/profiles";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -60,6 +62,9 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
   await ensureUserProfile(user);
   const params = await searchParams;
 
+  const displayName = getUserDisplayName(user);
+  const avatarUrl = getUserAvatarUrl(user);
+
   const { data: membershipRows } = await supabase
     .from("memberships")
     .select("org_id, role, organizations(name)")
@@ -83,7 +88,12 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
         if (!count) {
           const workspaceName = one(managed.organizations)?.name ?? "your workspace";
           return (
-            <OnboardingShell email={user.email ?? ""} step={1}>
+            <OnboardingShell
+              email={user.email ?? ""}
+              displayName={displayName}
+              avatarUrl={avatarUrl}
+              step={1}
+            >
               <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-5">
                 <Bud mood="idle" className="w-full" />
                 <div>
@@ -107,11 +117,15 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
 
   const confirmed = Boolean(user.email_confirmed_at);
   const invitations = confirmed && user.email ? await loadInvitations(user.email.toLowerCase()) : [];
-  const fullName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name.trim() : "";
-  const firstName = fullName.split(/\s+/)[0];
+  const firstName = displayName ? displayName.split(/\s+/)[0] : "";
 
   return (
-    <OnboardingShell email={user.email ?? ""} step={0}>
+    <OnboardingShell
+      email={user.email ?? ""}
+      displayName={displayName}
+      avatarUrl={avatarUrl}
+      step={0}
+    >
       <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-5">
         <Bud mood="wave" className="w-full" />
         <div>
@@ -120,8 +134,8 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
           </h1>
           <p className="mt-2.5 text-[17px] text-muted-foreground">
             {invitations.length
-              ? "Join a workspace you were invited to, or set up your own."
-              : "Set up your workspace and first community, then upload its governing documents."}
+              ? "Join a workspace you were invited to, explore a sample community, or set up your own."
+              : "Explore a ready-to-use sample community in one click, or set up your own workspace."}
           </p>
         </div>
       </div>
@@ -131,6 +145,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
         </FormAlert>
       ) : null}
       {invitations.length ? <InvitationList invitations={invitations} /> : null}
+      <SampleWorkspaceCard />
       <WorkspaceForm hasInvitations={invitations.length > 0} />
     </OnboardingShell>
   );

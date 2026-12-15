@@ -2,10 +2,15 @@
 
 import { useActionState, useTransition } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { acceptInvitation } from "@/app/invite/actions";
-import { createCommunity, createWorkspace } from "@/app/welcome/actions";
+import {
+  createCommunity,
+  createDemoCommunity,
+  createDemoWorkspace,
+  createWorkspace
+} from "@/app/welcome/actions";
 import { FormAlert } from "@/components/auth/form-alert";
 import { SubmitButton } from "@/components/auth/submit-button";
 import { Badge } from "@/components/ui/badge";
@@ -140,9 +145,59 @@ export function WorkspaceForm({ hasInvitations }: { hasInvitations: boolean }) {
   );
 }
 
+export function SampleWorkspaceCard() {
+  const [state, action, pending] = useActionState(createDemoWorkspace, null);
+  const error = state && !state.ok ? state.error : null;
+
+  return (
+    <Card className="bg-[var(--bb-blue)] text-[#152232] shadow-[6px_6px_0_var(--bb-shadow-color)]">
+      <CardHeader>
+        <CardTitle className="text-2xl text-[#152232]">Just want to look around first?</CardTitle>
+        <CardDescription className="text-[#152232]/90">
+          Explore Magnolia Creek HOA—your own private sandbox pre-loaded with CC&amp;Rs, Bylaws, and a 2024 Amendment
+          ready for cited Q&amp;A and instant PDF highlights. Add your real community anytime.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form action={action} className="flex flex-col gap-3">
+          {error ? <FormAlert>{error}</FormAlert> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending}
+              aria-busy={pending}
+              className="w-full sm:w-auto"
+            >
+              {pending ? (
+                <>
+                  <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  Setting up Magnolia Creek HOA…
+                </>
+              ) : (
+                <>
+                  <Sparkles aria-hidden="true" />
+                  Try a sample community
+                </>
+              )}
+            </Button>
+            {pending ? (
+              <span role="status" aria-live="polite" className="text-sm font-bold text-[#152232]">
+                Generating sample PDFs and indexing…
+              </span>
+            ) : null}
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function CommunityForm({ orgId, workspaceName }: { orgId: string; workspaceName: string }) {
   const [state, action, pending] = useActionState(createCommunity, null);
-  const error = state && !state.ok ? state.error : null;
+  const [demoState, demoAction, demoPending] = useActionState(createDemoCommunity, null);
+  const error = (state && !state.ok ? state.error : null) ?? (demoState && !demoState.ok ? demoState.error : null);
+  const busy = pending || demoPending;
 
   return (
     <Card className="shadow-[6px_6px_0_var(--bb-shadow-color)]">
@@ -153,7 +208,7 @@ export function CommunityForm({ orgId, workspaceName }: { orgId: string; workspa
           documents and chats.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="orgId" value={orgId} />
           {error ? <FormAlert>{error}</FormAlert> : null}
@@ -182,13 +237,46 @@ export function CommunityForm({ orgId, workspaceName }: { orgId: string; workspa
             />
           </div>
           <div className="flex flex-wrap gap-3 pt-1">
-            <SubmitButton className="flex-1 sm:flex-none" pending={pending} pendingLabel="Adding community…">
+            <SubmitButton
+              className="flex-1 sm:flex-none"
+              pending={pending}
+              disabled={busy}
+              pendingLabel="Adding community…"
+            >
               Continue to documents
             </SubmitButton>
             <Button asChild variant="outline" className="flex-1 sm:flex-none">
               <Link href="/dashboard">Skip for now</Link>
             </Button>
           </div>
+        </form>
+
+        <form
+          action={demoAction}
+          className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--bb-line)] pt-3"
+        >
+          <input type="hidden" name="orgId" value={orgId} />
+          <span className="text-sm text-muted-foreground">Want to see Bud with governing docs already indexed?</span>
+          <Button
+            type="submit"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            aria-busy={demoPending}
+            className="underline decoration-2 underline-offset-4"
+          >
+            {demoPending ? (
+              <>
+                <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                Setting up Magnolia Creek HOA…
+              </>
+            ) : (
+              <>
+                <Sparkles aria-hidden="true" />
+                Or load a sample community
+              </>
+            )}
+          </Button>
         </form>
       </CardContent>
     </Card>
