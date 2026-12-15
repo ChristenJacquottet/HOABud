@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PdfViewer } from "@/components/documents/pdf-viewer";
 
 export type OpenDocumentRequest = {
@@ -83,14 +83,25 @@ export function DocumentPanelLayout({ children }: { children: ReactNode }) {
     if (!documentId) return;
 
     lastTriggerRef.current = req.trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    setDoc({
+    const nextDoc: ResolvedDocument = {
       href: req.href,
       documentId,
       title: req.title,
       page: req.page ?? parsed.page,
       chunkIndex: req.chunkIndex !== undefined ? req.chunkIndex : parsed.chunkIndex,
       quote: req.quote ?? null
-    });
+    };
+    setDoc((prev) =>
+      prev &&
+      prev.href === nextDoc.href &&
+      prev.documentId === nextDoc.documentId &&
+      prev.title === nextDoc.title &&
+      prev.page === nextDoc.page &&
+      prev.chunkIndex === nextDoc.chunkIndex &&
+      prev.quote === nextDoc.quote
+        ? prev
+        : nextDoc
+    );
   }, []);
 
   const closeDocument = useCallback(() => {
@@ -102,8 +113,13 @@ export function DocumentPanelLayout({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const contextValue = useMemo(
+    () => ({ openDocument, activeDocument: doc }),
+    [openDocument, doc]
+  );
+
   return (
-    <Context.Provider value={{ openDocument, activeDocument: doc }}>
+    <Context.Provider value={contextValue}>
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
         {doc && !isNarrow ? (

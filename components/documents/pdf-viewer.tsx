@@ -22,12 +22,92 @@ type PdfJsModule = typeof import("pdfjs-dist");
 type PdfDocProxy = Awaited<ReturnType<PdfJsModule["getDocument"]>["promise"]>;
 type TesseractWorker = Awaited<ReturnType<(typeof import("tesseract.js"))["createWorker"]>>;
 
+const MAX_PDF_DOCS = 4;
+const MAX_RENDERED_PAGES = 12;
+const MAX_HIGHLIGHT_RESULTS = 40;
+const MAX_PAGE_LAYOUTS = 40;
+const MAX_CHUNK_TEXTS = 60;
+
+type CachedRenderedPage = {
+  canvas: HTMLCanvasElement;
+  cssWidth: number;
+  cssHeight: number;
+  dpr: number;
+};
+
+function lruTouch<K, V>(map: Map<K, V>, key: K): V | undefined {
+  if (!map.has(key)) return undefined;
+  const value = map.get(key) as V;
+  map.delete(key);
+  map.set(key, value);
+  return value;
+}
+
+function lruSet<K, V>(
+  map: Map<K, V>,
+  key: K,
+  value: V,
+  maxSize: number,
+  onEvict?: (evicted: V, evictedKey: K) => void
+): void {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  while (map.size >= maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldestValue = map.get(oldestKey) as V;
+    map.delete(oldestKey);
+    onEvict?.(oldestValue, oldestKey);
+  }
+  map.set(key, value);
+}
+
 // Cache loaded PDF documents in memory (up to 4) so jumping across a 117-page PDF is instant.
 const pdfDocCache = new Map<string, Promise<PdfDocProxy>>();
-// In-memory cache of page layouts so re-opening a page during a session costs zero network/OCR.
+// Synchronous lookup of resolved PDF proxies so remounting PdfViewer has zero "Opening PDF…" flash.
+const pdfDocSyncCache = new Map<string, PdfDocProxy>();
+// In-memory LRU bitmap cache of rendered pages so hide/reopen and page switching skip pdfPage.render().
+const renderedPageCache = new Map<string, CachedRenderedPage>();
+// In-memory LRU cache of computed highlight rectangles per citation so reopening skips fetch/OCR.
+const highlightResultCache = new Map<string, HighlightRect[]>();
+// In-memory LRU cache of page text/OCR layouts so re-opening a page during a session costs zero network/OCR.
 const pageLayoutCache = new Map<string, { source: "text_layer" | "ocr"; lines: TextBox[] }>();
+// In-memory LRU cache of fetched chunk text so different quotes on a cached page highlight synchronously.
+const chunkTextCache = new Map<string, string | null>();
+// Remember last measured viewport width per layout mode so remounts immediately hit renderedPageCache.
+const lastContainerWidthByMode: Record<"desktop" | "mobile", number> = {
+  desktop: 560,
+  mobile: 360
+};
+
 let pdfJsPromise: Promise<PdfJsModule> | null = null;
 let ocrWorkerPromise: Promise<TesseractWorker> | null = null;
+
+function evictDocumentCaches(documentId: string) {
+  const prefix = `${documentId}:`;
+  const prev = pdfDocCache.get(documentId);
+  pdfDocCache.delete(documentId);
+  pdfDocSyncCache.delete(documentId);
+  prev?.then((doc) => doc.cleanup()).catch(() => {});
+
+  for (const [key, entry] of renderedPageCache) {
+    if (key.startsWith(prefix)) {
+      entry.canvas.width = 0;
+      entry.canvas.height = 0;
+      renderedPageCache.delete(key);
+    }
+  }
+  for (const key of highlightResultCache.keys()) {
+    if (key.startsWith(prefix)) highlightResultCache.delete(key);
+  }
+  for (const key of pageLayoutCache.keys()) {
+    if (key.startsWith(prefix)) pageLayoutCache.delete(key);
+  }
+  for (const key of chunkTextCache.keys()) {
+    if (key.startsWith(prefix)) chunkTextCache.delete(key);
+  }
+}
 
 async function loadPdfJs(): Promise<PdfJsModule> {
   if (!pdfJsPromise) {
@@ -40,8 +120,11 @@ async function loadPdfJs(): Promise<PdfJsModule> {
 }
 
 function getCachedPdfDoc(documentId: string): Promise<PdfDocProxy> {
-  const existing = pdfDocCache.get(documentId);
-  if (existing) return existing;
+  const existing = lruTouch(pdfDocCache, documentId);
+  if (existing) {
+    lruTouch(pdfDocSyncCache, documentId);
+    return existing;
+  }
 
   const promise = loadPdfJs().then((pdfjs) => {
     const task = pdfjs.getDocument({
@@ -53,16 +136,24 @@ function getCachedPdfDoc(documentId: string): Promise<PdfDocProxy> {
     return task.promise;
   });
 
-  if (pdfDocCache.size >= 4) {
-    const oldest = pdfDocCache.keys().next().value;
-    if (oldest) {
-      const prev = pdfDocCache.get(oldest);
-      pdfDocCache.delete(oldest);
-      prev?.then((doc) => doc.cleanup()).catch(() => {});
-    }
-  }
-  pdfDocCache.set(documentId, promise);
-  promise.catch(() => pdfDocCache.delete(documentId));
+  lruSet(pdfDocCache, documentId, promise, MAX_PDF_DOCS, (evictedPromise, evictedId) => {
+    pdfDocSyncCache.delete(evictedId);
+    evictedPromise.then((doc) => doc.cleanup()).catch(() => {});
+  });
+
+  promise
+    .then((doc) => {
+      if (pdfDocCache.get(documentId) === promise) {
+        lruSet(pdfDocSyncCache, documentId, doc, MAX_PDF_DOCS);
+      }
+    })
+    .catch(() => {
+      if (pdfDocCache.get(documentId) === promise) {
+        pdfDocCache.delete(documentId);
+        pdfDocSyncCache.delete(documentId);
+      }
+    });
+
   return promise;
 }
 
@@ -180,16 +271,28 @@ export function PdfViewer({
     key: string;
     doc: PdfDocProxy | null;
     error: string | null;
-  }>({ key: "", doc: null, error: null });
+  }>(() => {
+    const cached = pdfDocSyncCache.get(documentId) ?? null;
+    return cached
+      ? { key: `${documentId}:0`, doc: cached, error: null }
+      : { key: "", doc: null, error: null };
+  });
   const [page, setPage] = useState<number>(Math.max(1, initialPage));
   const [pageInput, setPageInput] = useState<string>(String(Math.max(1, initialPage)));
   const [zoom, setZoom] = useState<number>(1);
-  const [containerWidth, setContainerWidth] = useState<number>(560);
-  const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(
+    () => lastContainerWidthByMode[isMobile ? "mobile" : "desktop"]
+  );
+  const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(() => {
+    const initialWidthBucket = Math.round(lastContainerWidthByMode[isMobile ? "mobile" : "desktop"] / 4) * 4;
+    const cached = renderedPageCache.get(`${documentId}:${Math.max(1, initialPage)}:${initialWidthBucket}:1`);
+    return cached ? { width: cached.cssWidth, height: cached.cssHeight } : null;
+  });
   const [renderedKey, setRenderedKey] = useState<string>("");
-  const [highlightState, setHighlightState] = useState<{ key: string; rects: HighlightRect[] }>({
-    key: "",
-    rects: []
+  const [highlightState, setHighlightState] = useState<{ key: string; rects: HighlightRect[] }>(() => {
+    const initialHighlightKey = `${documentId}:${Math.max(1, initialPage)}:${chunkIndex ?? ""}:${quote ?? ""}`;
+    const cached = highlightResultCache.get(initialHighlightKey);
+    return cached ? { key: initialHighlightKey, rects: cached } : { key: "", rects: [] };
   });
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
@@ -202,22 +305,64 @@ export function PdfViewer({
   }
 
   const docLoadKey = `${documentId}:${reloadNonce}`;
-  const pdfDoc = pdfState.key === docLoadKey ? pdfState.doc : null;
+  const cachedPdfDoc = pdfDocSyncCache.get(documentId) ?? null;
+  const pdfDoc = pdfState.key === docLoadKey ? pdfState.doc : cachedPdfDoc;
   const error = pdfState.key === docLoadKey ? pdfState.error : null;
-  const loadingDoc = pdfState.key !== docLoadKey;
+  const loadingDoc = !pdfDoc && !error;
   const numPages = pdfDoc?.numPages ?? 0;
   const clampedPage = numPages ? Math.min(Math.max(1, page), numPages) : Math.max(1, page);
-  const currentRenderKey = `${docLoadKey}:${clampedPage}:${containerWidth}:${zoom}`;
-  const renderingPage = Boolean(pdfDoc) && renderedKey !== currentRenderKey;
+  const widthBucket = Math.round(containerWidth / 4) * 4;
+  const bitmapCacheKey = `${documentId}:${clampedPage}:${widthBucket}:${zoom}`;
+  const cachedBitmap = renderedPageCache.get(bitmapCacheKey) ?? null;
+  const effectivePageSize = cachedBitmap
+    ? { width: cachedBitmap.cssWidth, height: cachedBitmap.cssHeight }
+    : pageSize;
+  const currentRenderKey = `${docLoadKey}:${clampedPage}:${widthBucket}:${zoom}`;
+  const renderingPage = Boolean(pdfDoc) && !cachedBitmap && renderedKey !== currentRenderKey;
 
   const wantsHighlight =
     Boolean(pdfDoc) && clampedPage === initialPage && (Boolean(quote?.trim()) || chunkIndex !== null);
   const currentHighlightKey = `${documentId}:${clampedPage}:${chunkIndex ?? ""}:${quote ?? ""}`;
+  const pageCacheKey = `${documentId}:${clampedPage}`;
+  const chunkCacheKey = `${documentId}:${clampedPage}:${chunkIndex ?? ""}`;
+
+  // Synchronously resolve highlights from in-memory caches (zero flash / zero fetch on reopen).
+  const syncHighlightRects = useMemo<HighlightRect[] | null>(() => {
+    if (!wantsHighlight || reloadNonce < 0) return null;
+    const cachedResult = highlightResultCache.get(currentHighlightKey);
+    if (cachedResult) return cachedResult;
+
+    const cachedLayout = pageLayoutCache.get(pageCacheKey);
+    if (!cachedLayout?.lines.length) return null;
+
+    if (chunkIndex === null || chunkTextCache.has(chunkCacheKey)) {
+      const cachedChunkText = chunkIndex !== null ? (chunkTextCache.get(chunkCacheKey) ?? null) : null;
+      return findHighlightBoxes(cachedLayout.lines, { quote, chunkText: cachedChunkText });
+    }
+
+    // Even if chunkText isn't cached yet, try matching the quote directly against the cached page layout.
+    if (quote?.trim()) {
+      const quoteRects = findHighlightBoxes(cachedLayout.lines, { quote, chunkText: null });
+      if (quoteRects.length > 0) return quoteRects;
+    }
+
+    return null;
+  }, [wantsHighlight, reloadNonce, currentHighlightKey, pageCacheKey, chunkCacheKey, chunkIndex, quote]);
+
+  const hasHighlightResult =
+    syncHighlightRects !== null || highlightState.key === currentHighlightKey;
   const highlights = useMemo(
-    () => (wantsHighlight && highlightState.key === currentHighlightKey ? highlightState.rects : []),
-    [wantsHighlight, highlightState, currentHighlightKey]
+    () =>
+      !wantsHighlight
+        ? []
+        : syncHighlightRects !== null
+          ? syncHighlightRects
+          : highlightState.key === currentHighlightKey
+            ? highlightState.rects
+            : [],
+    [wantsHighlight, syncHighlightRects, highlightState, currentHighlightKey]
   );
-  const locatingHighlight = wantsHighlight && highlightState.key !== currentHighlightKey;
+  const locatingHighlight = wantsHighlight && !hasHighlightResult;
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -237,8 +382,10 @@ export function PdfViewer({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
+    const mode = isMobile ? "mobile" : "desktop";
     const measure = () => {
       const next = Math.max(260, el.clientWidth - (isMobile ? 24 : 44));
+      lastContainerWidthByMode[mode] = next;
       setContainerWidth(next);
     };
     measure();
@@ -254,7 +401,11 @@ export function PdfViewer({
     getCachedPdfDoc(documentId)
       .then((doc) => {
         if (cancelled) return;
-        setPdfState({ key: docLoadKey, doc, error: null });
+        setPdfState((prev) =>
+          prev.key === docLoadKey && prev.doc === doc && prev.error === null
+            ? prev
+            : { key: docLoadKey, doc, error: null }
+        );
       })
       .catch((err) => {
         if (cancelled) return;
@@ -271,23 +422,40 @@ export function PdfViewer({
     };
   }, [documentId, docLoadKey]);
 
-  // Render active page to canvas.
+  // Render active page to canvas (or blit synchronously from renderedPageCache on hit).
   useEffect(() => {
     if (!pdfDoc) return;
     let cancelled = false;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    const cached = lruTouch(renderedPageCache, bitmapCacheKey);
+    if (cached && cached.dpr === dpr) {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        renderTaskRef.current?.cancel();
+        canvas.width = cached.canvas.width;
+        canvas.height = cached.canvas.height;
+        canvas.style.width = `${cached.cssWidth}px`;
+        canvas.style.height = `${cached.cssHeight}px`;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(cached.canvas, 0, 0);
+      }
+      return;
+    }
 
     pdfDoc
       .getPage(clampedPage)
       .then(async (pdfPage) => {
         if (cancelled) return;
         const baseViewport = pdfPage.getViewport({ scale: 1 });
-        const fitScale = Math.min(2.2, containerWidth / baseViewport.width);
+        const fitScale = Math.min(2.2, widthBucket / baseViewport.width);
         const cssScale = fitScale * zoom;
         const cssViewport = pdfPage.getViewport({ scale: cssScale });
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const renderViewport = pdfPage.getViewport({ scale: cssScale * dpr });
+        const cssWidth = Math.floor(cssViewport.width);
+        const cssHeight = Math.floor(cssViewport.height);
 
-        setPageSize({ width: Math.floor(cssViewport.width), height: Math.floor(cssViewport.height) });
+        setPageSize({ width: cssWidth, height: cssHeight });
 
         const canvas = canvasRef.current;
         if (!canvas || cancelled) return;
@@ -295,8 +463,8 @@ export function PdfViewer({
         renderTaskRef.current?.cancel();
         canvas.width = Math.floor(renderViewport.width);
         canvas.height = Math.floor(renderViewport.height);
-        canvas.style.width = `${Math.floor(cssViewport.width)}px`;
-        canvas.style.height = `${Math.floor(cssViewport.height)}px`;
+        canvas.style.width = `${cssWidth}px`;
+        canvas.style.height = `${cssHeight}px`;
 
         const ctx = canvas.getContext("2d");
         if (!ctx) return;
@@ -309,7 +477,28 @@ export function PdfViewer({
           if ((renderErr as { name?: string })?.name === "RenderingCancelledException") return;
           throw renderErr;
         }
-        if (!cancelled) setRenderedKey(currentRenderKey);
+        if (cancelled) return;
+
+        // Snapshot rendered bitmap into an offscreen canvas for instant future reopen/page switches.
+        const snapshot = document.createElement("canvas");
+        snapshot.width = canvas.width;
+        snapshot.height = canvas.height;
+        const snapCtx = snapshot.getContext("2d");
+        if (snapCtx) {
+          snapCtx.drawImage(canvas, 0, 0);
+          lruSet(
+            renderedPageCache,
+            bitmapCacheKey,
+            { canvas: snapshot, cssWidth, cssHeight, dpr },
+            MAX_RENDERED_PAGES,
+            (evicted) => {
+              evicted.canvas.width = 0;
+              evicted.canvas.height = 0;
+            }
+          );
+        }
+
+        setRenderedKey(currentRenderKey);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -321,33 +510,68 @@ export function PdfViewer({
       cancelled = true;
       renderTaskRef.current?.cancel();
     };
-  }, [pdfDoc, clampedPage, containerWidth, zoom, currentRenderKey]);
+  }, [pdfDoc, clampedPage, widthBucket, zoom, bitmapCacheKey, currentRenderKey]);
 
   // Locate and highlight the cited passage on the target page (both text-layer and OCR scans).
   useEffect(() => {
     if (!pdfDoc || !wantsHighlight) return;
 
+    // Fast path 1: exact highlight result already cached — touch LRU and skip fetch/OCR completely.
+    if (highlightResultCache.has(currentHighlightKey)) {
+      lruTouch(highlightResultCache, currentHighlightKey);
+      return;
+    }
+
+    // Fast path 2: computed synchronously from cached page layout (+ cached chunkText) — memoize result & skip fetch/OCR.
+    if (syncHighlightRects !== null) {
+      lruSet(highlightResultCache, currentHighlightKey, syncHighlightRects, MAX_HIGHLIGHT_RESULTS);
+      lruTouch(pageLayoutCache, pageCacheKey);
+      if (chunkIndex !== null && chunkTextCache.has(chunkCacheKey)) {
+        lruTouch(chunkTextCache, chunkCacheKey);
+      }
+      return;
+    }
+
     let cancelled = false;
-    const cacheKey = `${documentId}:${clampedPage}`;
 
     async function locate() {
       try {
-        // 1. Fetch chunk text + any server-cached bounding boxes for this page.
-        const qs = chunkIndex !== null ? `?chunk=${chunkIndex}` : "";
-        const res = await fetch(`/api/documents/${documentId}/pages/${clampedPage}${qs}`);
-        const payload = res.ok
-          ? ((await res.json()) as {
-              source: "text_layer" | "ocr" | null;
-              lines: TextBox[] | null;
-              chunkText: string | null;
-            })
-          : { source: null, lines: null, chunkText: null };
+        const cachedLayout = lruTouch(pageLayoutCache, pageCacheKey);
+        let boxes: TextBox[] | null = cachedLayout?.lines ?? null;
+        let layoutSource: "text_layer" | "ocr" | null = cachedLayout?.source ?? null;
+        let chunkText: string | null =
+          chunkIndex !== null && chunkTextCache.has(chunkCacheKey)
+            ? (lruTouch(chunkTextCache, chunkCacheKey) ?? null)
+            : null;
 
-        if (cancelled) return;
+        const needLayoutFetch = !boxes || !boxes.length;
+        const needChunkFetch = chunkIndex !== null && !chunkTextCache.has(chunkCacheKey);
 
-        let boxes: TextBox[] | null = pageLayoutCache.get(cacheKey)?.lines ?? payload.lines;
-        let layoutSource: "text_layer" | "ocr" | null =
-          pageLayoutCache.get(cacheKey)?.source ?? payload.source;
+        // 1. Fetch chunk text + any server-cached bounding boxes only when missing from memory.
+        if (needLayoutFetch || needChunkFetch) {
+          const qs = chunkIndex !== null ? `?chunk=${chunkIndex}` : "";
+          const res = await fetch(`/api/documents/${documentId}/pages/${clampedPage}${qs}`);
+          const payload = res.ok
+            ? ((await res.json()) as {
+                source: "text_layer" | "ocr" | null;
+                lines: TextBox[] | null;
+                chunkText: string | null;
+              })
+            : { source: null, lines: null, chunkText: null };
+
+          if (cancelled) return;
+
+          if (chunkIndex !== null) {
+            chunkText = payload.chunkText;
+            lruSet(chunkTextCache, chunkCacheKey, chunkText, MAX_CHUNK_TEXTS);
+          }
+
+          if (needLayoutFetch && payload.lines?.length && payload.source) {
+            boxes = payload.lines;
+            layoutSource = payload.source;
+            lruSet(pageLayoutCache, pageCacheKey, { source: layoutSource, lines: boxes }, MAX_PAGE_LAYOUTS);
+          }
+        }
 
         if (!boxes || !boxes.length) {
           const pdfPage = await pdfDoc!.getPage(clampedPage);
@@ -369,7 +593,7 @@ export function PdfViewer({
           if (cancelled) return;
 
           if (boxes.length && layoutSource) {
-            pageLayoutCache.set(cacheKey, { source: layoutSource, lines: boxes });
+            lruSet(pageLayoutCache, pageCacheKey, { source: layoutSource, lines: boxes }, MAX_PAGE_LAYOUTS);
             // Cache back to Supabase so future opens of this page highlight instantly.
             void fetch(`/api/documents/${documentId}/pages/${clampedPage}`, {
               method: "POST",
@@ -381,9 +605,8 @@ export function PdfViewer({
 
         if (cancelled) return;
 
-        const rects = boxes?.length
-          ? findHighlightBoxes(boxes, { quote, chunkText: payload.chunkText })
-          : [];
+        const rects = boxes?.length ? findHighlightBoxes(boxes, { quote, chunkText }) : [];
+        lruSet(highlightResultCache, currentHighlightKey, rects, MAX_HIGHLIGHT_RESULTS);
         setHighlightState({ key: currentHighlightKey, rects });
       } catch (err) {
         if (cancelled) return;
@@ -396,7 +619,18 @@ export function PdfViewer({
     return () => {
       cancelled = true;
     };
-  }, [pdfDoc, documentId, clampedPage, wantsHighlight, chunkIndex, quote, currentHighlightKey]);
+  }, [
+    pdfDoc,
+    documentId,
+    clampedPage,
+    wantsHighlight,
+    chunkIndex,
+    quote,
+    currentHighlightKey,
+    pageCacheKey,
+    chunkCacheKey,
+    syncHighlightRects
+  ]);
 
   // Scroll the first highlighted passage into view (instant when reduced motion is enabled).
   useEffect(() => {
@@ -671,7 +905,7 @@ export function PdfViewer({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  pdfDocCache.delete(documentId);
+                  evictDocumentCaches(documentId);
                   setReloadNonce((n) => n + 1);
                 }}
               >
@@ -690,8 +924,8 @@ export function PdfViewer({
             <div
               className="relative overflow-hidden rounded-[4px] border-[3px] border-border bg-[#FFFEFA] bb-shadow-lg"
               style={
-                pageSize
-                  ? { width: `${pageSize.width}px`, height: `${pageSize.height}px` }
+                effectivePageSize
+                  ? { width: `${effectivePageSize.width}px`, height: `${effectivePageSize.height}px` }
                   : { width: `${Math.min(containerWidth, 560)}px`, minHeight: "680px" }
               }
             >
