@@ -305,14 +305,20 @@ export function findHighlightBoxes(
   return mergeLineRects(best.span);
 }
 
+const INLINE_CITATION_RE = /\[S\d+(?:\s*[,;]\s*(?:S\d+|(?:pdf\s*)?p(?:age|\.)?\s*\d+))*\]/gi;
+
+function cleanQuotedText(raw: string) {
+  return raw
+    .replace(INLINE_CITATION_RE, "")
+    .replace(/^[\s"“”'•*-]+|[\s"“”'.]+$/g, "")
+    .trim();
+}
+
 /** Extract verbatim blockquotes (and quoted phrases) from an assistant markdown message. */
 export function extractAnswerQuotes(markdown: string): string[] {
   const quotes: string[] = [];
   const pushUnique = (raw: string) => {
-    const cleaned = raw
-      .replace(/\[S\d+(?:\s*[,;]\s*S\d+)*\]/g, "")
-      .replace(/^[\s"“”']+|[\s"“”']+$/g, "")
-      .trim();
+    const cleaned = cleanQuotedText(raw);
     if (cleaned.length >= 12 && !quotes.includes(cleaned)) {
       quotes.push(cleaned);
     }
@@ -338,4 +344,50 @@ export function extractAnswerQuotes(markdown: string): string[] {
   }
 
   return quotes;
+}
+
+/**
+ * Picks the quote or claim in an answer that specifically cites `label` (e.g. "S4"),
+ * falling back to the primary blockquote when there is only one quote in the answer.
+ */
+export function extractQuoteForLabel(markdown: string, label?: string | null): string | null {
+  if (label) {
+    const labelRe = new RegExp(`\\[${label}\\b[^\\]]*\\]`, "i");
+
+    // 1. Prefer a markdown blockquote that explicitly cites this label.
+    const lines = markdown.split("\n");
+    let current: string[] = [];
+    const blockquotes: string[] = [];
+    for (const line of lines) {
+      const match = line.match(/^\s*>\s?(.*)$/);
+      if (match) {
+        current.push(match[1].trim());
+      } else if (current.length) {
+        blockquotes.push(current.join(" "));
+        current = [];
+      }
+    }
+    if (current.length) blockquotes.push(current.join(" "));
+
+    for (const bq of blockquotes) {
+      if (labelRe.test(bq)) {
+        const cleaned = cleanQuotedText(bq);
+        if (cleaned.length >= 12) return cleaned;
+      }
+    }
+
+    // 2. Next prefer a line/bullet that cites this label (especially any quoted text on it).
+    for (const line of lines) {
+      if (!labelRe.test(line)) continue;
+      const inlineQuote = line.match(/["“]([^"”]{16,280})["”]/);
+      if (inlineQuote) {
+        const cleaned = cleanQuotedText(inlineQuote[1]);
+        if (cleaned.length >= 12) return cleaned;
+      }
+      const cleaned = cleanQuotedText(line.replace(/^\s*(?:[-*•]|\d+\.)\s*/, ""));
+      if (cleaned.length >= 20) return cleaned;
+    }
+  }
+
+  return extractAnswerQuotes(markdown)[0] ?? null;
 }

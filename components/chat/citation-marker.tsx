@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useAuiState } from "@assistant-ui/react";
 import { useOpenDocument } from "@/components/chat/document-panel";
 import { sourceLabel } from "@/lib/chat/citations";
-import { extractAnswerQuotes } from "@/lib/documents/highlight";
+import { extractQuoteForLabel } from "@/lib/documents/highlight";
 
 type SourcePart = { type: "source"; url?: string; title?: string };
 
@@ -26,7 +26,7 @@ export function CitationMarker({ label, children }: { label: string; children?: 
 
   const title = source?.title?.replace(/^\[S\d+\]\s*/, "") ?? "Source document";
   const answerText = all.map((p) => (p.type === "text" ? p.text ?? "" : "")).join("\n");
-  const quote = extractAnswerQuotes(answerText)[0] ?? null;
+  const quote = extractQuoteForLabel(answerText, label);
 
   return (
     <a

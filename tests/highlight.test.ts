@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractAnswerQuotes, findHighlightBoxes, type TextBox } from "../lib/documents/highlight.ts";
+import { citedLabels, linkCitations } from "../lib/chat/citations.ts";
+import {
+  extractAnswerQuotes,
+  extractQuoteForLabel,
+  findHighlightBoxes,
+  type TextBox
+} from "../lib/documents/highlight.ts";
 
 const SAMPLE_PAGE: TextBox[] = [
   { text: "ARTICLE VII. USE RESTRICTIONS", x: 0.25, y: 0.1, w: 0.5, h: 0.025 },
@@ -81,4 +87,26 @@ test("extracts markdown blockquotes and strips citation labels", () => {
   assert.equal(quotes.length, 1);
   assert.match(quotes[0], /No boat, boat trailer/);
   assert.doesNotMatch(quotes[0], /\[S1\]/);
+});
+
+test("links bare and page-annotated inline citations", () => {
+  const sample = "Pets allowed [S1, pdfPage 16] and leashed [S2, pdfPage 82; S3, p. 82].";
+  assert.deepEqual([...citedLabels(sample)], ["S1", "S2", "S3"]);
+  assert.equal(
+    linkCitations(sample),
+    "Pets allowed [S1](#cite-S1) and leashed [S2](#cite-S2)[S3](#cite-S3)."
+  );
+});
+
+test("extracts the quote matching a specific citation label in multi-source answers", () => {
+  const md = [
+    "- Declaration amendment requires 75% [S3].",
+    '- Articles amendment requires 75% of the entire membership [S1].',
+    '> "12.2.1 For twenty (20) years..." [S3]',
+    '> "These By-laws may be amended by majority vote." [S4]'
+  ].join("\n");
+
+  assert.match(extractQuoteForLabel(md, "S3") ?? "", /12\.2\.1 For twenty/);
+  assert.match(extractQuoteForLabel(md, "S4") ?? "", /These By-laws may be amended/);
+  assert.match(extractQuoteForLabel(md, "S1") ?? "", /Articles amendment requires 75%/);
 });

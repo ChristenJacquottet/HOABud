@@ -15,6 +15,7 @@ export default defineConfig([
     "components/assistant-ui/**",
     "hooks/**",
     "public/pdf.worker.min.mjs",
+    "public/pdfjs-wasm/**",
     // Untracked design reference mockups.
     "brainstorm/**"
   ])

@@ -46,6 +46,7 @@ function getCachedPdfDoc(documentId: string): Promise<PdfDocProxy> {
   const promise = loadPdfJs().then((pdfjs) => {
     const task = pdfjs.getDocument({
       url: `/api/documents/${documentId}/view`,
+      wasmUrl: "/pdfjs-wasm/",
       disableAutoFetch: true,
       disableStream: false
     });
@@ -397,11 +398,16 @@ export function PdfViewer({
     };
   }, [pdfDoc, documentId, clampedPage, wantsHighlight, chunkIndex, quote, currentHighlightKey]);
 
-  // Smoothly scroll the first highlighted passage into view.
+  // Scroll the first highlighted passage into view (instant when reduced motion is enabled).
   useEffect(() => {
     if (!highlights.length) return;
+    const prefersReducedMotion =
+      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(() => {
-      firstHighlightRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      firstHighlightRef.current?.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "center"
+      });
     }, 80);
     return () => window.clearTimeout(timer);
   }, [highlights, clampedPage]);
@@ -461,24 +467,45 @@ export function PdfViewer({
       aria-label={`Document viewer: ${title}`}
     >
       {/* Top Bold Buddy toolbar */}
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b-[4px] border-border bg-background px-3 py-2.5 sm:px-4">
-        {isMobile ? (
-          <Button
-            ref={backButtonRef}
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            className="shrink-0"
-          >
-            <ChevronLeft aria-hidden="true" />
-            {mobileBackLabel}
-          </Button>
-        ) : null}
+      <div className="shrink-0 border-b-[4px] border-border bg-background px-3 py-2.5 sm:px-4">
+        {/* Top row: Back/Title + Open/Close */}
+        <div className="flex items-center gap-2">
+          {isMobile ? (
+            <Button
+              ref={backButtonRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onClose}
+              className="shrink-0"
+            >
+              <ChevronLeft aria-hidden="true" />
+              {mobileBackLabel}
+            </Button>
+          ) : null}
 
-        <div className={cn("min-w-0 flex-1", isMobile && "order-3 basis-full pt-0.5")}>
-          <b className="block truncate text-[15px] leading-tight font-black tracking-[-0.015em]">{title}</b>
-          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
+          <b className="min-w-0 flex-1 truncate text-[15px] leading-tight font-black tracking-[-0.015em]">
+            {title}
+          </b>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <Button asChild variant="outline" size="icon-sm" aria-label="Open PDF in new tab">
+              <a href={rawPdfHref} target="_blank" rel="noopener noreferrer">
+                <ExternalLink />
+              </a>
+            </Button>
+
+            {!isMobile ? (
+              <Button type="button" variant="outline" size="icon-sm" onClick={onClose} aria-label="Close document">
+                <X />
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Bottom row: Page status / highlight badge + Page navigation + Zoom */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted-foreground">
             <span>{numPages ? `PDF page ${clampedPage} of ${numPages}` : "Loading PDF…"}</span>
             {locatingHighlight ? (
               <span className="inline-flex items-center gap-1 rounded-[4px] border border-border bg-[var(--bb-yellow)] px-1.5 py-0.5 text-[11px] font-extrabold text-[#152232]">
@@ -492,103 +519,90 @@ export function PdfViewer({
               </span>
             ) : null}
           </div>
-        </div>
 
-        {/* Page navigation + Zoom controls */}
-        <div className="ml-auto flex items-center gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Previous page"
-            disabled={!numPages || clampedPage <= 1}
-            onClick={() => goToPage(clampedPage - 1)}
-          >
-            <ChevronLeft />
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Previous page"
+              disabled={!numPages || clampedPage <= 1}
+              onClick={() => goToPage(clampedPage - 1)}
+            >
+              <ChevronLeft />
+            </Button>
 
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const parsed = Number.parseInt(pageInput, 10);
-              if (Number.isFinite(parsed)) goToPage(parsed);
-              else setPageInput(String(page));
-            }}
-            className="flex items-center gap-1 text-sm font-extrabold tabular-nums"
-          >
-            <label htmlFor={`pdf-page-${documentId}`} className="sr-only">
-              Page number
-            </label>
-            <input
-              id={`pdf-page-${documentId}`}
-              type="text"
-              inputMode="numeric"
-              value={pageInput}
-              onChange={(event) => setPageInput(event.target.value)}
-              onBlur={() => {
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
                 const parsed = Number.parseInt(pageInput, 10);
                 if (Number.isFinite(parsed)) goToPage(parsed);
                 else setPageInput(String(page));
               }}
-              className="h-9 w-12 rounded-[6px] border-2 border-border bg-card text-center text-sm font-extrabold text-foreground outline-none focus-visible:outline-[3px] focus-visible:outline-ring"
-              aria-label="Jump to page"
-            />
-            <span className="text-xs text-muted-foreground">/ {numPages || "—"}</span>
-          </form>
+              className="flex items-center gap-1 text-sm font-extrabold tabular-nums"
+            >
+              <label htmlFor={`pdf-page-${documentId}`} className="sr-only">
+                Page number
+              </label>
+              <input
+                id={`pdf-page-${documentId}`}
+                type="text"
+                inputMode="numeric"
+                value={pageInput}
+                onChange={(event) => setPageInput(event.target.value)}
+                onBlur={() => {
+                  const parsed = Number.parseInt(pageInput, 10);
+                  if (Number.isFinite(parsed)) goToPage(parsed);
+                  else setPageInput(String(page));
+                }}
+                className="h-9 w-12 rounded-[6px] border-2 border-border bg-card text-center text-sm font-extrabold text-foreground outline-none focus-visible:outline-[3px] focus-visible:outline-ring"
+                aria-label="Jump to page"
+              />
+              <span className="text-xs text-muted-foreground">/ {numPages || "—"}</span>
+            </form>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            aria-label="Next page"
-            disabled={!numPages || clampedPage >= numPages}
-            onClick={() => goToPage(clampedPage + 1)}
-          >
-            <ChevronRight />
-          </Button>
-
-          <div className="hidden items-center gap-1 pl-1 sm:flex">
             <Button
               type="button"
               variant="outline"
               size="icon-sm"
-              aria-label="Zoom out"
-              disabled={zoom <= MIN_ZOOM}
-              onClick={() => setZoom((z) => Math.max(MIN_ZOOM, Math.round((z - 0.2) * 10) / 10))}
+              aria-label="Next page"
+              disabled={!numPages || clampedPage >= numPages}
+              onClick={() => goToPage(clampedPage + 1)}
             >
-              <Minus />
+              <ChevronRight />
             </Button>
-            <button
-              type="button"
-              onClick={() => setZoom(1)}
-              title="Reset zoom to fit width"
-              className="h-9 min-w-[48px] cursor-pointer rounded-[6px] border-2 border-border bg-card px-1.5 text-xs font-extrabold tabular-nums hover:bg-[var(--bb-yellow)] hover:text-[#152232]"
-            >
-              {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}
-            </button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              aria-label="Zoom in"
-              disabled={zoom >= MAX_ZOOM}
-              onClick={() => setZoom((z) => Math.min(MAX_ZOOM, Math.round((z + 0.2) * 10) / 10))}
-            >
-              <Plus />
-            </Button>
+
+            <div className="hidden items-center gap-1 pl-1 sm:flex">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="Zoom out"
+                disabled={zoom <= MIN_ZOOM}
+                onClick={() => setZoom((z) => Math.max(MIN_ZOOM, Math.round((z - 0.2) * 10) / 10))}
+              >
+                <Minus />
+              </Button>
+              <button
+                type="button"
+                onClick={() => setZoom(1)}
+                title="Reset zoom to fit width"
+                className="h-9 min-w-[48px] cursor-pointer rounded-[6px] border-2 border-border bg-card px-1.5 text-xs font-extrabold tabular-nums hover:bg-[var(--bb-yellow)] hover:text-[#152232]"
+              >
+                {zoom === 1 ? "Fit" : `${Math.round(zoom * 100)}%`}
+              </button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                aria-label="Zoom in"
+                disabled={zoom >= MAX_ZOOM}
+                onClick={() => setZoom((z) => Math.min(MAX_ZOOM, Math.round((z + 0.2) * 10) / 10))}
+              >
+                <Plus />
+              </Button>
+            </div>
           </div>
-
-          <Button asChild variant="outline" size="icon-sm" aria-label="Open PDF in new tab">
-            <a href={rawPdfHref} target="_blank" rel="noopener noreferrer">
-              <ExternalLink />
-            </a>
-          </Button>
-
-          {!isMobile ? (
-            <Button type="button" variant="outline" size="icon-sm" onClick={onClose} aria-label="Close document">
-              <X />
-            </Button>
-          ) : null}
         </div>
       </div>
 

@@ -3,7 +3,7 @@
 import { useAuiState } from "@assistant-ui/react";
 import { CitationSource } from "@/components/chat/citation-source";
 import { citedLabels, sourceLabel } from "@/lib/chat/citations";
-import { extractAnswerQuotes } from "@/lib/documents/highlight";
+import { extractQuoteForLabel } from "@/lib/documents/highlight";
 
 type SourcePart = { type: "source"; url?: string; title?: string; sourceType?: string };
 
@@ -31,8 +31,6 @@ export function MessageSources() {
   });
   if (!sources.length) return null;
 
-  const quote = extractAnswerQuotes(text)[0] ?? null;
-
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2.5">
       {sources.map((source, index) => (
@@ -41,7 +39,7 @@ export function MessageSources() {
           url={source.url}
           title={source.title}
           sourceType={source.sourceType}
-          quote={quote}
+          quote={extractQuoteForLabel(text, sourceLabel(source.title))}
         />
       ))}
     </div>
