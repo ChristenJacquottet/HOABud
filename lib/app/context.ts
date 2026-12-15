@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { isManagerRole, type OrgRole } from "@/lib/auth/access";
+import { getUserAvatarUrl, getUserDisplayName } from "@/lib/auth/user-display";
 import { ensureUserProfile } from "@/lib/profiles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -18,6 +19,7 @@ export type ConversationSummary = { id: string; title: string; updatedAt: string
 export type AppContext = {
   user: User;
   displayName: string | null;
+  avatarUrl: string | null;
   workspaces: Workspace[];
   workspace: Workspace;
   communities: Community[];
@@ -94,11 +96,10 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
       ])
     : [{ data: [] }, { count: 0 }];
 
-  const rawFullName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name.trim() : "";
-
   return {
     user,
-    displayName: rawFullName || null,
+    displayName: getUserDisplayName(user),
+    avatarUrl: getUserAvatarUrl(user),
     workspaces,
     workspace,
     communities,

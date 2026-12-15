@@ -3,25 +3,20 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTheme } from "next-themes";
 import {
   Check,
   ChevronDown,
   FileText,
   Home,
-  LogOut,
-  Monitor,
-  Moon,
   MoreHorizontal,
   Pencil,
   Plus,
   Settings,
   SquarePen,
-  Sun,
   Trash2
 } from "lucide-react";
-import { signOut } from "@/app/login/actions";
 import { deleteConversation, renameConversation, selectCommunity, selectWorkspace } from "@/app/(app)/actions";
+import { AccountMenu } from "@/components/app/account-menu";
 import { useConversations } from "@/components/app/conversations-store";
 import { Logo } from "@/components/logo";
 import {
@@ -65,6 +60,7 @@ import type { Community, ConversationSummary, Workspace } from "@/lib/app/contex
 type AppSidebarProps = {
   email: string;
   displayName: string | null;
+  avatarUrl?: string | null;
   workspaces: Workspace[];
   workspace: Workspace;
   communities: Community[];
@@ -274,50 +270,6 @@ function ChatHistory() {
   );
 }
 
-function UserMenu({ email, displayName }: { email: string; displayName: string | null }) {
-  const { setTheme, theme } = useTheme();
-  const themes = [
-    { value: "light", label: "Light", icon: Sun },
-    { value: "dark", label: "Dark", icon: Moon },
-    { value: "system", label: "System", icon: Monitor }
-  ];
-
-  const primaryLabel = displayName || email;
-  const avatarText = (displayName ? displayName[0] : email[0] || "U").toUpperCase();
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <SidebarMenuButton size="lg" className="min-h-12 px-2 hover:bg-card data-[state=open]:bg-card">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-border bg-[var(--bb-yellow)] text-sm font-black text-[#152232]">
-            {avatarText}
-          </span>
-          <div className="grid min-w-0 flex-1 text-left leading-tight">
-            <span className="truncate text-sm font-extrabold">{primaryLabel}</span>
-            {displayName ? <span className="truncate text-xs font-medium text-muted-foreground">{email}</span> : null}
-          </div>
-          <ChevronDown className="size-4 shrink-0 text-foreground" aria-hidden="true" />
-        </SidebarMenuButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
-        <DropdownMenuLabel>Theme</DropdownMenuLabel>
-        {themes.map(({ value, label, icon: Icon }) => (
-          <DropdownMenuItem key={value} className="gap-2" onSelect={() => setTheme(value)}>
-            <Icon className="size-4" aria-hidden="true" />
-            {label}
-            {theme === value ? <Check className="ml-auto size-4" aria-hidden="true" /> : null}
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem className="gap-2" onSelect={() => void signOut()}>
-          <LogOut className="size-4" aria-hidden="true" />
-          Sign out
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
 export function AppSidebar(props: AppSidebarProps) {
   const pathname = usePathname() ?? "";
 
@@ -389,7 +341,12 @@ export function AppSidebar(props: AppSidebarProps) {
             </SidebarMenuItem>
           ) : null}
           <SidebarMenuItem>
-            <UserMenu email={props.email} displayName={props.displayName} />
+            <AccountMenu
+              variant="sidebar"
+              email={props.email}
+              displayName={props.displayName}
+              avatarUrl={props.avatarUrl ?? null}
+            />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>

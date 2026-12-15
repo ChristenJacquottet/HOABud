@@ -1,8 +1,7 @@
 import type { ReactNode } from "react";
-import { Check, LogOut } from "lucide-react";
-import { signOut } from "@/app/login/actions";
+import { Check } from "lucide-react";
+import { AccountMenu } from "@/components/app/account-menu";
 import { AuthBrand } from "@/components/auth/auth-shell";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Workspace", "Community", "Documents"] as const;
@@ -41,25 +40,24 @@ export function OnboardingStepper({ current }: { current: number }) {
 
 type OnboardingShellProps = {
   email: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
   step: number;
   children: ReactNode;
 };
 
 /** Full-page Bold Buddy frame for /welcome: brand + account in the header, centered steps. */
-export function OnboardingShell({ email, step, children }: OnboardingShellProps) {
+export function OnboardingShell({ email, displayName, avatarUrl, step, children }: OnboardingShellProps) {
   return (
     <div className="flex min-h-svh flex-col bg-secondary text-foreground">
       <header className="flex min-h-[64px] shrink-0 items-center justify-between gap-4 border-b-[4px] border-border bg-background px-4 sm:min-h-[72px] sm:px-6">
         <AuthBrand height={40} />
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="hidden truncate text-[15px] font-medium text-muted-foreground sm:inline">{email}</span>
-          <form action={signOut}>
-            <Button type="submit" variant="outline" size="sm">
-              <LogOut aria-hidden="true" />
-              Sign out
-            </Button>
-          </form>
-        </div>
+        <AccountMenu
+          variant="header"
+          email={email}
+          displayName={displayName ?? null}
+          avatarUrl={avatarUrl ?? null}
+        />
       </header>
 
       <main className="flex flex-1 justify-center px-4 py-9 pb-16 sm:px-5">

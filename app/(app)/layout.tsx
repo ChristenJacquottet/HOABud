@@ -23,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <AppSidebar
           email={context.user.email ?? ""}
           displayName={context.displayName}
+          avatarUrl={context.avatarUrl}
           workspaces={context.workspaces}
           workspace={context.workspace}
           communities={context.communities}
