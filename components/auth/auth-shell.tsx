@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Bud, type BudMood } from "@/components/bud";
 import { Logo } from "@/components/logo";
 
@@ -74,32 +75,29 @@ export function AuthShell({
     <AuthBudContext.Provider value={{ setMood, flashMood }}>
       <div className="grid min-h-svh w-full grid-cols-1 bg-background text-foreground lg:grid-cols-2">
         {/* Form side */}
-        <div className="order-2 flex min-w-0 flex-col justify-center px-5 py-8 sm:px-8 lg:order-1 lg:px-10 lg:py-10">
+        <div className="relative order-2 flex min-w-0 flex-col justify-center px-5 py-6 sm:px-8 sm:py-8 lg:order-1 lg:px-10 lg:py-6">
           <div className="mx-auto flex w-full max-w-[440px] flex-col">
-            <div className="self-start">
-              <AuthBrand height={56} />
+            <div className="flex items-center gap-3.5">
+              <Link
+                href="/"
+                aria-label="Back to site"
+                className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border-[3px] border-border bg-card text-foreground outline-none bb-shadow-sm bb-press-sm hover:bg-[var(--bb-yellow)] hover:text-[#152232] focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ring xl:absolute xl:top-6 xl:left-6"
+              >
+                <ArrowLeft className="size-5 stroke-[2.75]" aria-hidden="true" />
+              </Link>
+              <AuthBrand height={46} />
             </div>
 
-            <main className="mt-8 flex flex-col gap-6 lg:mt-10">
-              <div className="flex flex-col gap-2">
-                <h1 className="text-balance text-[32px] leading-[1.05] font-black tracking-[-0.04em] sm:text-[44px]">
+            <main className="mt-4 flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <h1 className="text-balance text-[clamp(1.75rem,2.4vw,2.2rem)] leading-[1.08] font-black tracking-[-0.04em]">
                   {title}
                 </h1>
-                {description ? <p className="text-[17px] leading-snug text-muted-foreground">{description}</p> : null}
+                {description ? <p className="text-[15px] leading-snug text-muted-foreground">{description}</p> : null}
               </div>
               {children}
               {footer ? <div className="text-[15px] text-muted-foreground">{footer}</div> : null}
             </main>
-
-            <footer className="mt-8 text-sm text-muted-foreground">
-              &copy; {new Date().getFullYear()} HOA Bud &middot;{" "}
-              <Link
-                href="/"
-                className="font-extrabold text-foreground underline decoration-2 underline-offset-3 hover:opacity-80"
-              >
-                Back to site
-              </Link>
-            </footer>
           </div>
         </div>
 
