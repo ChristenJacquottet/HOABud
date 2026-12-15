@@ -168,6 +168,7 @@ export async function POST(request: Request) {
             results: chunks.map((chunk, index) => ({
               label: found[index].label,
               document: chunk.document_name,
+              pdfPage: found[index].pageStart,
               pages: found[index].pageStart
                 ? [found[index].pageStart, found[index].pageEnd ?? found[index].pageStart]
                 : null,

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PdfViewer } from "@/components/documents/pdf-viewer";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DocumentRowActions } from "./document-row-actions";
@@ -12,33 +13,20 @@ function DocumentName({
   onPreview
 }: {
   document: LibraryDocument;
-  onPreview?: (doc: LibraryDocument) => void;
+  onPreview: (doc: LibraryDocument, trigger: HTMLElement | null) => void;
 }) {
   if (document.status !== "ready") {
     return <b className="block truncate font-extrabold">{document.name}</b>;
   }
-  if (onPreview) {
-    return (
-      <button
-        type="button"
-        onClick={() => onPreview(document)}
-        className="block max-w-full cursor-pointer truncate text-left font-extrabold underline decoration-2 underline-offset-3 hover:opacity-80"
-        title={`Preview ${document.name}`}
-      >
-        {document.name}
-      </button>
-    );
-  }
   return (
-    <a
-      href={`/api/documents/${document.id}/view`}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="block max-w-full truncate font-extrabold underline decoration-2 underline-offset-3 hover:opacity-80"
-      title={`Open ${document.name}`}
+    <button
+      type="button"
+      onClick={(event) => onPreview(document, event.currentTarget)}
+      className="block max-w-full cursor-pointer truncate text-left font-extrabold underline decoration-2 underline-offset-3 hover:opacity-80"
+      title={`Preview ${document.name}`}
     >
       {document.name}
-    </a>
+    </button>
   );
 }
 
@@ -73,17 +61,40 @@ function PagesCell({ document }: { document: LibraryDocument }) {
 export function DocumentLibrary({
   documents,
   canManage,
-  initialPreviewId,
-  onPreviewDocument
+  initialPreviewId
 }: {
   documents: LibraryDocument[];
   canManage: boolean;
   initialPreviewId?: string;
-  onPreviewDocument?: (doc: LibraryDocument) => void;
 }) {
-  // Placeholder hook until Step 5 wires the shared PDF viewer modal/drawer here.
-  const [selectedId] = useState<string | null>(initialPreviewId ?? null);
-  void selectedId;
+  const initialDoc = initialPreviewId
+    ? (documents.find((d) => d.id === initialPreviewId && d.status === "ready") ?? null)
+    : null;
+  const [previewDoc, setPreviewDoc] = useState<LibraryDocument | null>(initialDoc);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 899px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  const openPreview = useCallback((doc: LibraryDocument, trigger: HTMLElement | null) => {
+    lastTriggerRef.current = trigger;
+    setPreviewDoc(doc);
+  }, []);
+
+  const closePreview = useCallback(() => {
+    setPreviewDoc(null);
+    const trigger = lastTriggerRef.current;
+    lastTriggerRef.current = null;
+    if (trigger && document.contains(trigger)) {
+      window.requestAnimationFrame(() => trigger.focus());
+    }
+  }, []);
 
   return (
     <>
@@ -108,7 +119,7 @@ export function DocumentLibrary({
             {documents.map((document) => (
               <TableRow key={document.id}>
                 <TableCell>
-                  <DocumentName document={document} onPreview={onPreviewDocument} />
+                  <DocumentName document={document} onPreview={openPreview} />
                 </TableCell>
                 <TableCell className="tabular-nums">{formatBytes(document.sizeBytes)}</TableCell>
                 <TableCell className="tabular-nums">
@@ -141,7 +152,7 @@ export function DocumentLibrary({
             <div key={document.id} className="relative flex flex-col gap-1.5 px-4 py-3.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1 text-base">
-                  <DocumentName document={document} onPreview={onPreviewDocument} />
+                  <DocumentName document={document} onPreview={openPreview} />
                 </div>
                 {canManage ? (
                   <DocumentRowActions
@@ -174,6 +185,30 @@ export function DocumentLibrary({
           );
         })}
       </Card>
+
+      {/* Shared Bold Buddy PDF viewer drawer for library previews */}
+      {previewDoc ? (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-[#152232]/55"
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewDoc.name}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closePreview();
+          }}
+        >
+          <div className="h-full w-full border-l-[4px] border-border bg-secondary md:w-[min(860px,82vw)]">
+            <PdfViewer
+              documentId={previewDoc.id}
+              title={previewDoc.name}
+              initialPage={1}
+              isMobile={isMobile}
+              mobileBackLabel="Back to documents"
+              onClose={closePreview}
+            />
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

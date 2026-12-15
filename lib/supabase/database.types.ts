@@ -147,6 +147,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"document_pages": {
+                  Row: {
+                    "created_at": string,"document_id": string,"lines": NonNullable<Json>,"org_id": string,"page_number": number,"property_id": string,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"document_id": string,"lines"?: NonNullable<Json>,"org_id": string,"page_number": number,"property_id": string,"source": string
+                  }
+                  Update: {
+                    "created_at"?: string,"document_id"?: string,"lines"?: NonNullable<Json>,"org_id"?: string,"page_number"?: number,"property_id"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_pages_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_pages_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_pages_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"documents": {
                   Row: {
                     "chunk_count": number,"created_at": string,"error_message": string | null,"id": string,"metadata": NonNullable<Json>,"mime_type": string,"name": string,"org_id": string,"property_id": string,"size_bytes": number,"status": string,"storage_path": string,"updated_at": string,"uploaded_by": string | null

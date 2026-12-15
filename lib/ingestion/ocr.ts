@@ -14,10 +14,11 @@ import type { PageText } from "@/lib/ingestion/chunking";
  *   https://docs.mistral.ai/capabilities/document_ai/basic_ocr
  * - `openai` (fallback): sends small page batches to a vision-capable chat
  *   model and asks for a verbatim transcription. Works with the OpenAI key the
- *   app already needs, but is slower and less deterministic than Mistral.
+ *   app already needs.
  *
- * `HOABUD_OCR_PROVIDER=auto` picks Mistral when MISTRAL_API_KEY is set,
- * otherwise OpenAI.
+ * `HOABUD_OCR_PROVIDER=auto` picks Mistral when MISTRAL_API_KEY is set, and
+ * automatically falls back to OpenAI if Mistral rejects the request for
+ * billing/auth (HTTP 401/402/403).
  */
 
 export type OcrProvider = "mistral" | "openai";
@@ -36,6 +37,8 @@ export function isOcrConfigured() {
   return activeOcrProvider() !== null;
 }
 
+class MistralBillingOrAuthError extends Error {}
+
 export async function ocrPdfPages(args: {
   buffer: Uint8Array;
   sourceUrl?: string;
@@ -45,7 +48,21 @@ export async function ocrPdfPages(args: {
   if (!args.pageNumbers.length) return [];
 
   const provider = activeOcrProvider();
-  if (provider === "mistral") return mistralOcr(args);
+  if (provider === "mistral") {
+    try {
+      return await mistralOcr(args);
+    } catch (error) {
+      if (
+        error instanceof MistralBillingOrAuthError &&
+        env.HOABUD_OCR_PROVIDER === "auto" &&
+        env.OPENAI_API_KEY
+      ) {
+        console.warn("[ocr] Mistral unavailable, falling back to OpenAI OCR:", error.message);
+        return openAiOcr(args);
+      }
+      throw error;
+    }
+  }
   if (provider === "openai") return openAiOcr(args);
   throw new Error("No OCR provider is configured.");
 }
@@ -116,6 +133,9 @@ async function mistralOcr({
 
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 300);
+    if (response.status === 401 || response.status === 402 || response.status === 403) {
+      throw new MistralBillingOrAuthError(`OCR request failed (HTTP ${response.status}): ${detail}`);
+    }
     throw new Error(`OCR request failed (HTTP ${response.status}): ${detail}`);
   }
 
@@ -126,15 +146,16 @@ async function mistralOcr({
 // ---------------------------------------------------------------------------
 // OpenAI fallback
 
-const OPENAI_PAGES_PER_REQUEST = 5;
-const OPENAI_CONCURRENCY = 4;
+const OPENAI_PAGES_PER_REQUEST = 4;
+const OPENAI_CONCURRENCY = 6;
 
 const TRANSCRIBE_PROMPT = (count: number) =>
   [
-    `This PDF has ${count} scanned page(s) from an HOA governing document.`,
-    "Transcribe the text of every page verbatim. Keep headings, article/section numbers, lists, and table rows.",
-    "Do not summarize, translate, correct, or add commentary. Write [illegible] for unreadable text.",
-    `Start each page with a line of the form "=== PAGE n ===" where n runs from 1 to ${count}, in order.`
+    `This PDF has exactly ${count} scanned page(s) from an HOA governing document.`,
+    "Transcribe the text of EVERY page verbatim in exact order, without skipping any page.",
+    "Keep headings, article/section numbers, lists, and table rows.",
+    "Do not summarize, translate, correct, or add commentary. Write [illegible] for unreadable text and [blank] if a page is empty.",
+    `Start each page with a line of the exact form "=== PAGE n ===" where n runs from 1 to ${count}, matching the PDF page order in this file (not any page number printed in a footer).`
   ].join("\n");
 
 async function slicePdf(source: PDFDocument, pageNumbers: number[]) {
@@ -151,7 +172,8 @@ function splitTranscription(text: string, pageNumbers: number[]): PageText[] {
   const sections = text.split(/^\s*=== PAGE (\d+) ===\s*$/m);
   const byIndex = new Map<number, string>();
   for (let i = 1; i < sections.length; i += 2) {
-    byIndex.set(Number(sections[i]), (sections[i + 1] ?? "").trim());
+    const raw = (sections[i + 1] ?? "").trim();
+    byIndex.set(Number(sections[i]), raw === "[blank]" ? "" : raw);
   }
 
   // If the model ignored the markers, keep the text on the first page of the batch.

@@ -78,9 +78,10 @@ export function toCitations(chunks: RetrievedChunk[], startIndex = 1): Citation[
 }
 
 /** Link that opens the source PDF at the cited page (see /api/documents/[id]/view). */
-export function citationHref(citation: Pick<Citation, "documentId" | "pageStart">) {
+export function citationHref(citation: Pick<Citation, "documentId" | "pageStart" | "chunkIndex">) {
+  const query = typeof citation.chunkIndex === "number" ? `?chunk=${citation.chunkIndex}` : "";
   const page = citation.pageStart ? `#page=${citation.pageStart}` : "";
-  return `/api/documents/${citation.documentId}/view${page}`;
+  return `/api/documents/${citation.documentId}/view${query}${page}`;
 }
 
 export function citationTitle(citation: Citation) {
