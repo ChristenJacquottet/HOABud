@@ -127,6 +127,7 @@ export async function POST(
     return NextResponse.json({ error: "Document not found." }, { status: 404 });
   }
 
+  // Insert-only (ignoreDuplicates) so an existing cached page layout cannot be overwritten.
   const admin = createSupabaseAdminClient();
   const { error } = await admin.from("document_pages").upsert(
     {
@@ -137,7 +138,7 @@ export async function POST(
       source: parsed.data.source,
       lines: parsed.data.lines as never
     },
-    { onConflict: "document_id,page_number" }
+    { onConflict: "document_id,page_number", ignoreDuplicates: true }
   );
 
   if (error) {

@@ -22,20 +22,25 @@ async function recordBillingEvent({
 }: {
   admin: SupabaseAdminClient;
   event: Stripe.Event;
-}) {
-  const { error } = await admin.from("billing_events").upsert(
-    {
-      provider: "stripe",
-      event_id: event.id,
-      event_type: event.type,
-      payload: event as unknown as NonNullable<Json>
-    },
-    { onConflict: "event_id", ignoreDuplicates: true }
-  );
+}): Promise<{ duplicate: boolean }> {
+  const { data, error } = await admin
+    .from("billing_events")
+    .upsert(
+      {
+        provider: "stripe",
+        event_id: event.id,
+        event_type: event.type,
+        payload: event as unknown as NonNullable<Json>
+      },
+      { onConflict: "event_id", ignoreDuplicates: true }
+    )
+    .select("event_id");
 
   if (error) {
     throw new Error(error.message);
   }
+
+  return { duplicate: !data || data.length === 0 };
 }
 
 async function orgIdFromCustomer({
@@ -158,13 +163,16 @@ export async function POST(request: Request) {
   try {
     event = stripe.webhooks.constructEvent(body, signature, env.STRIPE_WEBHOOK_SECRET);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid webhook signature.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    console.error("[stripe/webhook] invalid signature", error);
+    return NextResponse.json({ error: "Invalid webhook signature." }, { status: 400 });
   }
 
   const admin = createSupabaseAdminClient();
   try {
-    await recordBillingEvent({ admin, event });
+    const { duplicate } = await recordBillingEvent({ admin, event });
+    if (duplicate) {
+      return NextResponse.json({ received: true, duplicate: true });
+    }
 
     switch (event.type) {
       case "checkout.session.completed":
@@ -176,18 +184,24 @@ export async function POST(request: Request) {
         break;
       case "customer.subscription.created":
       case "customer.subscription.updated":
-      case "customer.subscription.deleted":
+      case "customer.subscription.deleted": {
+        const eventSubscription = event.data.object as Stripe.Subscription;
+        // Fetch live canonical subscription state so out-of-order events cannot overwrite newer state.
+        const latestSubscription = await stripe.subscriptions
+          .retrieve(eventSubscription.id)
+          .catch(() => eventSubscription);
         await syncSubscription({
           admin,
-          subscription: event.data.object as Stripe.Subscription
+          subscription: latestSubscription
         });
         break;
+      }
       default:
         break;
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Stripe webhook handler failed.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    console.error("[stripe/webhook] handler failed", error);
+    return NextResponse.json({ error: "Stripe webhook handler failed." }, { status: 500 });
   }
 
   return NextResponse.json({ received: true });

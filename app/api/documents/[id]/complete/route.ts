@@ -48,21 +48,49 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   }
 
   const sizeBytes = Number(object.size ?? 0);
-  if (sizeBytes > MAX_DOCUMENT_BYTES) {
+  if (sizeBytes <= 0 || sizeBytes > MAX_DOCUMENT_BYTES) {
     await admin.storage.from(DOCUMENTS_BUCKET).remove([document.storage_path]);
     await admin.from("documents").delete().eq("id", document.id);
     return NextResponse.json({ error: "PDF must be 20 MB or smaller." }, { status: 400 });
   }
 
+  // Sniff the first bytes to verify the uploaded object is actually a PDF (%PDF- header).
+  const { data: signedHead } = await admin.storage
+    .from(DOCUMENTS_BUCKET)
+    .createSignedUrl(document.storage_path, 60);
+  let hasPdfMagic = false;
+  if (signedHead?.signedUrl) {
+    try {
+      const headRes = await fetch(signedHead.signedUrl, {
+        headers: { Range: "bytes=0-15" }
+      });
+      if (headRes.ok || headRes.status === 206) {
+        const bytes = new Uint8Array(await headRes.arrayBuffer());
+        const header = Buffer.from(bytes.subarray(0, 16)).toString("latin1");
+        hasPdfMagic = header.includes("%PDF-");
+      }
+    } catch {
+      hasPdfMagic = false;
+    }
+  }
+  if (!hasPdfMagic) {
+    await admin.storage.from(DOCUMENTS_BUCKET).remove([document.storage_path]);
+    await admin.from("documents").delete().eq("id", document.id);
+    return NextResponse.json({ error: "Uploaded file is not a valid PDF." }, { status: 400 });
+  }
+
   // Re-check the plan limit against completed documents (this one is still
-  // "uploading", so it is not part of the count).
-  const { count: completedCount } = await admin
+  // "uploading", so it is not part of the count). Fail closed on count errors.
+  const { count: completedCount, error: countError } = await admin
     .from("documents")
     .select("id", { count: "exact", head: true })
     .eq("org_id", document.org_id)
     .neq("status", "uploading");
+  if (countError || completedCount === null) {
+    return NextResponse.json({ error: "Could not verify workspace document limit." }, { status: 500 });
+  }
   const allowance = await checkAllowance(admin, document.org_id, "documents", {
-    usageOverride: { documents: completedCount ?? 0 }
+    usageOverride: { documents: completedCount }
   });
   if (!allowance.ok) {
     await admin.storage.from(DOCUMENTS_BUCKET).remove([document.storage_path]);
