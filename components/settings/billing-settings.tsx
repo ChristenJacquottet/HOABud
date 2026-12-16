@@ -137,10 +137,14 @@ export function BillingSettings({
         </div>
 
         {!billing.stripeConfigured ? (
-          <p className="rounded-lg border-[3px] border-dashed border-border bg-background px-3.5 py-2.5 text-sm font-bold text-muted-foreground">
-            Billing isn&apos;t connected in this environment yet (Stripe keys are missing), so plans can&apos;t be
-            purchased here.
-          </p>
+          <div className="rounded-lg border-[3px] border-border bg-[var(--bb-yellow)] px-4 py-3 text-sm font-bold text-[#152232]">
+            HOA Bud is currently in free early access — no credit card or payment is needed right now. Need higher
+            limits or want to reserve a plan? Email{" "}
+            <a href={`mailto:${SALES_EMAIL}?subject=HOA%20Bud%20Early%20Access`} className="underline underline-offset-4">
+              {SALES_EMAIL}
+            </a>
+            .
+          </div>
         ) : null}
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -268,6 +272,13 @@ function PlanAction({
     );
   }
   const available = isPaidPlanId(plan.id) && billing.checkoutAvailable[plan.id][interval];
+  if (!billing.stripeConfigured) {
+    return (
+      <Button className="w-full" variant="outline" disabled>
+        Included in free beta
+      </Button>
+    );
+  }
   return (
     <Button
       className="w-full"
