@@ -38,6 +38,7 @@ const footerCards = [
     links: [
       { text: "Terms of Service", href: "/terms" },
       { text: "Privacy Policy", href: "/privacy" },
+      { text: "Data Deletion", href: "/data-deletion" },
       { text: "Contact", href: "mailto:hello@hoabud.com" },
     ],
   },

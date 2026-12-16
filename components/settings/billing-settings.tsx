@@ -2,12 +2,12 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Check, CreditCard, ExternalLink, Mail } from "lucide-react";
+import { CreditCard, ExternalLink, Mail } from "lucide-react";
+import { Bud } from "@/components/bud";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   formatUsd,
   isPaidPlanId,
@@ -71,6 +71,7 @@ export function BillingSettings({
   const [pending, startTransition] = useTransition();
   const [interval, setBillingInterval] = useState<BillingInterval>(billing.interval ?? "month");
   const subscribed = billing.state === "subscribed";
+  const expired = billing.state === "expired";
   const statusLabel = subscribed && billing.status ? (STATUS_LABELS[billing.status] ?? billing.status) : null;
 
   function run(action: () => Promise<void>) {
@@ -90,7 +91,7 @@ export function BillingSettings({
   const description =
     billing.state === "trial"
       ? `${workspaceName} is on a free trial: ${billing.trialDaysLeft} ${billing.trialDaysLeft === 1 ? "day" : "days"} left (ends ${billing.trialEndsAt}). Choose a plan any time; no card needed until you do.`
-      : billing.state === "expired"
+      : expired
         ? `${workspaceName}'s trial ended on ${billing.trialEndsAt}. Everything stays readable, but new questions, uploads, communities and invites are paused until you choose a plan.`
         : billing.currentPeriodEnd
           ? `${workspaceName} is on ${billing.planName}${billing.interval === "year" ? " (annual)" : ""}. Renews on ${billing.currentPeriodEnd}.`
@@ -98,67 +99,109 @@ export function BillingSettings({
 
   return (
     <div className="flex flex-col gap-6">
-      <Card className={cn(billing.state === "expired" && "border-destructive/40")}>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            {subscribed ? `${billing.planName} plan` : billing.planName}
-            {billing.state === "trial" ? <Badge variant="secondary">{billing.trialDaysLeft} days left</Badge> : null}
-            {billing.state === "expired" ? <Badge variant="destructive">Read-only</Badge> : null}
-            {statusLabel ? <Badge variant="secondary">{statusLabel}</Badge> : null}
-          </CardTitle>
-          <CardDescription>{description}</CardDescription>
-          {billing.hasStripeCustomer && billing.stripeConfigured ? (
-            <CardAction>
-              <Button onClick={openPortal} disabled={pending} variant="outline">
-                <ExternalLink aria-hidden="true" />
-                {pending ? "Opening…" : "Manage billing"}
-              </Button>
-            </CardAction>
-          ) : null}
-        </CardHeader>
-        <CardContent>
-          {!billing.stripeConfigured ? (
-            <p className="mb-4 rounded-lg border border-dashed px-3 py-2 text-sm text-muted-foreground">
-              Billing isn&apos;t connected in this environment yet (Stripe keys are missing), so plans can&apos;t be
-              purchased here.
-            </p>
-          ) : null}
-          <div className="rounded-lg border bg-muted/40 p-1">
-            <div className="px-3 pt-2 pb-2.5 text-sm font-medium">Usage</div>
-            <div className="grid divide-y rounded-md border bg-card sm:grid-cols-2 sm:divide-y-0">
-              {METERS.map((meter, index) => (
-                <UsageMeter
-                  key={meter.resource}
-                  label={meter.label}
-                  hint={meter.hint(billing)}
-                  used={billing.usage[meter.resource]}
-                  cap={billing.limits[meter.resource]}
-                  className={cn(index >= 2 && "sm:border-t", index % 2 === 1 && "sm:border-l")}
-                />
-              ))}
+      <Card className="gap-5 p-5 sm:p-6">
+        <div className="grid grid-cols-[56px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[84px_minmax(0,1fr)] sm:gap-5">
+          <Bud mood={expired ? "sleep" : "idle"} className="w-full" />
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h3 className="text-[22px] font-black tracking-[-0.02em]">
+                {subscribed ? `${billing.planName} plan` : expired ? "Trial ended" : billing.planName}
+              </h3>
+              {billing.state === "trial" ? (
+                <Badge variant="secondary">
+                  <span className="size-[7px] rounded-full bg-[#152232]" aria-hidden="true" />
+                  {billing.trialDaysLeft} {billing.trialDaysLeft === 1 ? "day" : "days"} left
+                </Badge>
+              ) : null}
+              {expired ? (
+                <Badge variant="destructive">
+                  <span className="size-[7px] rounded-full bg-destructive-foreground" aria-hidden="true" />
+                  Read-only
+                </Badge>
+              ) : null}
+              {statusLabel ? (
+                <Badge variant="default">
+                  <span className="size-[7px] rounded-full bg-[#152232]" aria-hidden="true" />
+                  {statusLabel}
+                </Badge>
+              ) : null}
+              {billing.hasStripeCustomer && billing.stripeConfigured ? (
+                <Button onClick={openPortal} disabled={pending} variant="outline" size="sm" className="sm:ml-auto">
+                  <ExternalLink aria-hidden="true" />
+                  {pending ? "Opening…" : "Manage billing"}
+                </Button>
+              ) : null}
             </div>
+            <p className="mt-1.5 text-[15px] text-muted-foreground">{description}</p>
           </div>
-        </CardContent>
+        </div>
+
+        {!billing.stripeConfigured ? (
+          <div className="rounded-lg border-[3px] border-border bg-[var(--bb-yellow)] px-4 py-3 text-sm font-bold text-[#152232]">
+            HOA Bud is currently in free early access — no credit card or payment is needed right now. Need higher
+            limits or want to reserve a plan? Email{" "}
+            <a href={`mailto:${SALES_EMAIL}?subject=HOA%20Bud%20Early%20Access`} className="underline underline-offset-4">
+              {SALES_EMAIL}
+            </a>
+            .
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          {METERS.map((meter) => (
+            <UsageMeter
+              key={meter.resource}
+              label={meter.label}
+              hint={meter.hint(billing)}
+              used={billing.usage[meter.resource]}
+              cap={billing.limits[meter.resource]}
+            />
+          ))}
+        </div>
       </Card>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-1 flex flex-wrap items-end justify-between gap-3.5">
         <div>
-          <h2 className="text-base font-medium">{subscribed ? "Change plan" : "Choose a plan"}</h2>
-          <p className="text-sm text-muted-foreground">Priced by communities. Documents and questions are pooled.</p>
+          <h3 className="text-[22px] font-black tracking-[-0.02em]">
+            {subscribed ? "Change plan" : "Choose a plan"}
+          </h3>
+          <p className="mt-1 text-[15px] text-muted-foreground">
+            Priced by communities. Documents and questions are pooled.
+          </p>
         </div>
-        <Tabs value={interval} onValueChange={(value) => setBillingInterval(value as BillingInterval)}>
-          <TabsList aria-label="Billing interval">
-            <TabsTrigger value="month" className="px-3">
-              Monthly
-            </TabsTrigger>
-            <TabsTrigger value="year" className="gap-1.5 px-3">
-              Annual <span className="text-xs text-primary">2 months free</span>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+
+        {/* Bold Buddy Monthly / Annual segmented control */}
+        <div
+          role="group"
+          aria-label="Billing interval"
+          className="inline-flex overflow-hidden rounded-lg border-[3px] border-border bg-card"
+        >
+          <button
+            type="button"
+            aria-pressed={interval === "month"}
+            onClick={() => setBillingInterval("month")}
+            className={cn(
+              "min-h-11 cursor-pointer px-4 text-sm font-extrabold",
+              interval === "month" ? "bg-[var(--bb-yellow)] text-[#152232]" : "text-card-foreground hover:bg-muted"
+            )}
+          >
+            Monthly
+          </button>
+          <button
+            type="button"
+            aria-pressed={interval === "year"}
+            onClick={() => setBillingInterval("year")}
+            className={cn(
+              "min-h-11 cursor-pointer border-l-[3px] border-border px-4 text-sm font-extrabold",
+              interval === "year" ? "bg-[var(--bb-yellow)] text-[#152232]" : "text-card-foreground hover:bg-muted"
+            )}
+          >
+            Annual <small className="ml-1 text-xs font-bold opacity-80">2 months free</small>
+          </button>
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4.5 sm:grid-cols-2 xl:grid-cols-4">
         {PLAN_ORDER.map((planId) => {
           const plan = PLANS[planId];
           const current = subscribed && billing.planId === planId;
@@ -221,7 +264,6 @@ function PlanAction({
       </Button>
     );
   }
-  // Subscribers change plans in the Stripe portal (proration handled there).
   if (billing.state === "subscribed") {
     return (
       <Button variant="outline" className="w-full" onClick={onPortal} disabled={pending || !billing.stripeConfigured}>
@@ -230,6 +272,13 @@ function PlanAction({
     );
   }
   const available = isPaidPlanId(plan.id) && billing.checkoutAvailable[plan.id][interval];
+  if (!billing.stripeConfigured) {
+    return (
+      <Button className="w-full" variant="outline" disabled>
+        Included in free beta
+      </Button>
+    );
+  }
   return (
     <Button
       className="w-full"
@@ -243,47 +292,25 @@ function PlanAction({
   );
 }
 
-function UsageMeter({
-  label,
-  hint,
-  used,
-  cap,
-  className
-}: {
-  label: string;
-  hint: string;
-  used: number;
-  cap: number;
-  className?: string;
-}) {
+function UsageMeter({ label, hint, used, cap }: { label: string; hint: string; used: number; cap: number }) {
   const percent = cap > 0 ? Math.min(100, Math.round((used / cap) * 100)) : 0;
   const state = used >= cap ? "full" : percent >= 80 ? "near" : "ok";
   return (
-    <div className={cn("flex flex-col gap-2.5 px-3 py-3", className)}>
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="text-sm font-medium">{label}</div>
-          <div className="text-xs text-muted-foreground">{hint}</div>
-        </div>
-        <div className="shrink-0 text-right">
-          <div className="text-sm tabular-nums">
-            {number.format(used)} <span className="text-muted-foreground">/ {number.format(cap)}</span>
-          </div>
-          <div
-            className={cn(
-              "text-xs",
-              state === "full" ? "text-destructive" : state === "near" ? "text-foreground" : "text-muted-foreground"
-            )}
-          >
-            {state === "full" ? "Limit reached" : state === "near" ? "Near limit" : `${percent}% used`}
-          </div>
-        </div>
+    <div className="rounded-lg border-[3px] border-border bg-background px-4 py-3.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <b className="font-extrabold">{label}</b>
+        <span className="font-extrabold tabular-nums">
+          {number.format(used)} / {number.format(cap)}
+        </span>
       </div>
       <Progress
         value={percent}
         aria-label={`${label}: ${used} of ${cap}`}
-        className={cn(state === "full" && "[&>[data-slot=progress-indicator]]:bg-destructive")}
+        className={cn("mt-2.5", state === "full" && "[&_[data-slot=progress-indicator]]:bg-destructive")}
       />
+      <small className="mt-2 block text-[13.5px] text-muted-foreground">
+        {state === "full" ? "Limit reached" : state === "near" ? "Near limit" : `${percent}% used`} &middot; {hint}
+      </small>
     </div>
   );
 }
@@ -301,35 +328,47 @@ function PlanCard({
 }) {
   const amount = interval === "year" ? plan.annualPrice : plan.monthlyPrice;
   return (
-    <Card className={cn(current ? "ring-2 ring-primary" : plan.popular && "ring-1 ring-primary/40")}>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          {plan.name}
-          {current ? <Badge>Current</Badge> : plan.popular ? <Badge variant="secondary">Most popular</Badge> : null}
-        </CardTitle>
-        <CardDescription className="min-h-[2lh]">{plan.tagline}</CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col gap-4">
-        <div>
-          <div className="text-2xl font-semibold tracking-tight">
-            {plan.selfServe ? null : <span className="text-sm font-normal text-muted-foreground">from </span>}
-            {formatUsd(amount)}
-            <span className="text-sm font-normal text-muted-foreground"> / {interval === "year" ? "year" : "month"}</span>
-          </div>
-          <div className="h-4 text-xs text-muted-foreground">
-            {interval === "year" ? `${formatUsd(Math.round(plan.annualPrice / 12))} / month billed yearly` : null}
-          </div>
-        </div>
-        <ul className="grid gap-2 text-sm">
-          {plan.features.map((feature) => (
-            <li key={feature} className="flex items-start gap-2">
-              <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-              {feature}
-            </li>
-          ))}
-        </ul>
-      </CardContent>
-      <CardFooter>{footer}</CardFooter>
-    </Card>
+    <div
+      className={cn(
+        "relative flex flex-col rounded-lg border-[3px] border-border p-5 bb-shadow",
+        plan.popular ? "bg-[var(--bb-yellow)] text-[#152232]" : "bg-card text-card-foreground"
+      )}
+    >
+      {current ? (
+        <span className="absolute -top-3.5 right-3.5 rotate-2 rounded-[6px] border-2 border-[#152232] bg-[var(--bb-blue)] px-2 py-0.5 text-xs font-extrabold tracking-[0.04em] uppercase text-[#152232] motion-reduce:rotate-0">
+          Current
+        </span>
+      ) : plan.popular ? (
+        <span className="absolute -top-3.5 right-3.5 rotate-2 rounded-[6px] border-2 border-[#152232] bg-[var(--bb-green)] px-2 py-0.5 text-xs font-extrabold tracking-[0.04em] uppercase text-[#152232] motion-reduce:rotate-0">
+          Most popular
+        </span>
+      ) : null}
+
+      <h4 className="text-2xl font-black tracking-[-0.025em]">{plan.name}</h4>
+      <p className={cn("mt-1 text-[14.5px]", plan.popular ? "text-[#152232]/85" : "text-muted-foreground")}>
+        {plan.tagline}
+      </p>
+
+      <p className="mt-3.5 text-[42px] leading-none font-black tracking-[-0.04em] tabular-nums">
+        {!plan.selfServe ? <small className="mr-1 text-[15px] font-bold tracking-normal">from</small> : null}
+        {formatUsd(amount)}
+        <small className="text-[15px] font-bold tracking-normal">/{interval === "year" ? "yr" : "mo"}</small>
+      </p>
+      {plan.selfServe && interval === "year" ? (
+        <small className={cn("mt-1 text-[13.5px]", plan.popular ? "text-[#152232]/85" : "text-muted-foreground")}>
+          {formatUsd(Math.round(plan.annualPrice / 12))}/month billed yearly
+        </small>
+      ) : null}
+
+      <ul className="my-4 border-t-[3px] border-current pt-3 text-[14.5px] font-bold">
+        {plan.features.map((feature) => (
+          <li key={feature} className="py-1">
+            {feature}
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-auto">{footer}</div>
+    </div>
   );
 }

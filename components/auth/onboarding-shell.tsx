@@ -1,38 +1,36 @@
 import type { ReactNode } from "react";
-import { Check, LogOut } from "lucide-react";
-import { signOut } from "@/app/login/actions";
+import { Check } from "lucide-react";
+import { AccountMenu } from "@/components/app/account-menu";
 import { AuthBrand } from "@/components/auth/auth-shell";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Workspace", "Community", "Documents"] as const;
 
-/** Three-step progress indicator for onboarding. */
+/** Bold Buddy three-step block progress indicator for onboarding. */
 export function OnboardingStepper({ current }: { current: number }) {
   return (
-    <ol className="flex items-center gap-2" aria-label="Setup progress">
+    <ol className="flex gap-2.5" aria-label="Setup progress">
       {STEPS.map((label, index) => {
         const done = index < current;
         const active = index === current;
         return (
-          <li key={label} className="flex flex-1 items-center gap-2" aria-current={active ? "step" : undefined}>
-            <span
-              className={cn(
-                "flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
-                done && "border-primary bg-primary text-primary-foreground",
-                active && "border-primary text-primary",
-                !done && !active && "text-muted-foreground"
-              )}
-            >
-              {done ? <Check className="size-3.5" aria-hidden="true" /> : index + 1}
+          <li
+            key={label}
+            aria-current={active ? "step" : undefined}
+            className={cn(
+              "flex flex-1 flex-col items-start gap-1.5 rounded-lg border-[3px] border-border px-2.5 py-2 text-[13.5px] font-extrabold sm:flex-row sm:items-center sm:gap-2.5 sm:text-[15px]",
+              active && "bg-[var(--bb-yellow)] text-[#152232] bb-shadow",
+              done && "bg-[var(--bb-green)] text-[#152232]",
+              !active && !done && "bg-background text-foreground"
+            )}
+          >
+            <span className="grid size-7 shrink-0 place-items-center rounded-[4px] border-2 border-border bg-[var(--bb-paper-fixed)] text-sm font-black text-[#152232] tabular-nums">
+              {done ? <Check className="size-4" aria-hidden="true" /> : index + 1}
             </span>
-            <span className={cn("text-sm", active ? "font-medium text-foreground" : "text-muted-foreground")}>
+            <span>
               {label}
               {done ? <span className="sr-only"> (done)</span> : null}
             </span>
-            {index < STEPS.length - 1 ? (
-              <span aria-hidden="true" className={cn("h-px flex-1", done ? "bg-primary" : "bg-border")} />
-            ) : null}
           </li>
         );
       })}
@@ -42,29 +40,28 @@ export function OnboardingStepper({ current }: { current: number }) {
 
 type OnboardingShellProps = {
   email: string;
+  displayName?: string | null;
+  avatarUrl?: string | null;
   step: number;
   children: ReactNode;
 };
 
-/** Full-page frame for /welcome: brand + account in the header, centered steps. */
-export function OnboardingShell({ email, step, children }: OnboardingShellProps) {
+/** Full-page Bold Buddy frame for /welcome: brand + account in the header, centered steps. */
+export function OnboardingShell({ email, displayName, avatarUrl, step, children }: OnboardingShellProps) {
   return (
-    <div className="flex min-h-svh flex-col bg-muted/40 text-foreground">
-      <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
-        <AuthBrand />
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="hidden truncate text-sm text-muted-foreground sm:inline">{email}</span>
-          <form action={signOut}>
-            <Button type="submit" variant="ghost" size="sm">
-              <LogOut aria-hidden="true" />
-              Sign out
-            </Button>
-          </form>
-        </div>
+    <div className="flex min-h-svh flex-col bg-secondary text-foreground">
+      <header className="flex min-h-[64px] shrink-0 items-center justify-between gap-4 border-b-[4px] border-border bg-background px-4 sm:min-h-[72px] sm:px-6">
+        <AuthBrand height={40} />
+        <AccountMenu
+          variant="header"
+          email={email}
+          displayName={displayName ?? null}
+          avatarUrl={avatarUrl ?? null}
+        />
       </header>
 
-      <main className="flex flex-1 justify-center px-4 py-10 sm:py-16">
-        <div className="flex w-full max-w-lg flex-col gap-8">
+      <main className="flex flex-1 justify-center px-4 py-9 pb-16 sm:px-5">
+        <div className="flex w-full max-w-[600px] flex-col gap-6">
           <OnboardingStepper current={step} />
           {children}
         </div>

@@ -1,8 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, CircleAlert, FileText, Loader2, Upload } from "lucide-react";
+import { CheckCircle2, CircleAlert, Loader2, Upload } from "lucide-react";
+import { Bud, type BudMood } from "@/components/bud";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "./types";
@@ -13,20 +15,35 @@ export function UploadButton() {
   const { openPicker, disabled, busy } = useDocumentUpload();
   return (
     <Button size="sm" onClick={openPicker} disabled={disabled}>
-      {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Upload aria-hidden="true" />}
+      {busy ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Upload aria-hidden="true" />}
       {busy ? "Uploading…" : "Upload PDFs"}
     </Button>
   );
 }
 
-/** Drag-and-drop target. `large` is the empty-state call to action. */
+/** Bold Buddy drag-and-drop target with live Bud mood reactions. */
 export function Dropzone({ large = false }: { large?: boolean }) {
-  const { addFiles, openPicker, disabled } = useDocumentUpload();
+  const { addFiles, openPicker, disabled, items } = useDocumentUpload();
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
 
+  const hasActiveUpload = items.some((item) => item.phase === "uploading" || item.phase === "indexing");
+  const recentlyDone = !hasActiveUpload && items.some((item) => item.phase === "ready");
+  const mood: BudMood = dragging ? "found" : hasActiveUpload ? "thinking" : recentlyDone ? "found" : large ? "wave" : "idle";
+
   return (
     <div
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-label="Upload PDFs"
+      aria-disabled={disabled || undefined}
+      onClick={() => !disabled && openPicker()}
+      onKeyDown={(event) => {
+        if ((event.key === "Enter" || event.key === " ") && !disabled) {
+          event.preventDefault();
+          openPicker();
+        }
+      }}
       onDragEnter={(event) => {
         event.preventDefault();
         if (disabled) return;
@@ -48,47 +65,42 @@ export function Dropzone({ large = false }: { large?: boolean }) {
         if (!disabled) addFiles(event.dataTransfer.files);
       }}
       className={cn(
-        "flex rounded-xl border border-dashed bg-card transition-colors",
+        "cursor-pointer rounded-lg border-[3px] border-dashed border-border bg-card text-card-foreground transition-colors hover:border-solid hover:bg-[var(--bb-yellow)] hover:text-[#152232] hover:shadow-[5px_5px_0_var(--bb-shadow-color)]",
         large
-          ? "flex-col items-center justify-center gap-3 px-6 py-14 text-center"
-          : "flex-col items-start gap-3 px-4 py-4 sm:flex-row sm:items-center",
-        dragging && "border-primary bg-primary/5",
-        disabled && "opacity-60"
+          ? "flex flex-col items-center justify-center gap-2.5 px-6 py-12 text-center"
+          : "grid grid-cols-[54px_minmax(0,1fr)] items-center gap-4 px-5 py-4 sm:grid-cols-[62px_minmax(0,1fr)_auto]",
+        dragging && "border-solid bg-[var(--bb-yellow)] text-[#152232] shadow-[5px_5px_0_var(--bb-shadow-color)]",
+        disabled && "pointer-events-none opacity-45"
       )}
     >
-      <div
-        className={cn(
-          "flex shrink-0 items-center justify-center rounded-full bg-muted",
-          large ? "size-12" : "size-9",
-          dragging && "bg-primary/10"
-        )}
-      >
-        <Upload
-          className={cn(large ? "size-5" : "size-4", dragging ? "text-primary" : "text-muted-foreground")}
-          aria-hidden="true"
-        />
+      <div className={cn(large ? "mb-2 w-28 sm:w-32" : "w-full")}>
+        <Bud mood={mood} sticker={large} className="w-full" />
       </div>
-      <div className={cn("min-w-0", !large && "flex-1")}>
-        <p className="text-sm font-medium">
+      <div className="min-w-0">
+        <b className={cn("block font-black tracking-[-0.02em]", large ? "text-[clamp(1.6rem,3.2vw,2.35rem)] leading-[1.02]" : "text-[19px]")}>
           {large ? "Upload your governing documents" : dragging ? "Drop to upload" : "Drag PDFs here to upload"}
-        </p>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+        </b>
+        <span className={cn("mt-1 block text-[15px] opacity-85", large && "max-w-[52ch]")}>
           {large
             ? "CC&Rs, bylaws, rules and amendments. PDFs up to 20 MB each; scanned pages are read with OCR."
             : "Several at once is fine. PDFs up to 20 MB each, scanned is fine."}
-        </p>
+        </span>
       </div>
       <Button
+        type="button"
         variant={large ? "default" : "outline"}
-        size={large ? "default" : "sm"}
-        onClick={openPicker}
+        size={large ? "lg" : "sm"}
+        onClick={(event) => {
+          event.stopPropagation();
+          openPicker();
+        }}
         disabled={disabled}
-        className={large ? "mt-1" : undefined}
+        className={cn(large ? "mt-2" : "col-span-2 sm:col-span-1")}
       >
         {large ? <Upload aria-hidden="true" /> : null}
         {large ? "Choose PDFs" : "Browse files"}
       </Button>
-      {large ? <p className="text-xs text-muted-foreground">or drag and drop them here</p> : null}
+      {large ? <small className="text-sm opacity-80">or drag and drop them here</small> : null}
     </div>
   );
 }
@@ -104,26 +116,26 @@ function PhaseLabel({ item }: { item: UploadItem }) {
   switch (item.phase) {
     case "uploading":
       return (
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <Loader2 className="size-3 animate-spin" aria-hidden="true" /> Uploading
+        <span className="inline-flex items-center gap-1.5 font-extrabold">
+          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Uploading
         </span>
       );
     case "indexing":
       return (
-        <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <Loader2 className="size-3 animate-spin" aria-hidden="true" /> Indexing
+        <span className="inline-flex items-center gap-1.5 font-extrabold">
+          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Indexing
         </span>
       );
     case "ready":
       return (
-        <span className="inline-flex items-center gap-1 text-primary">
-          <CheckCircle2 className="size-3" aria-hidden="true" /> Ready
+        <span className="inline-flex items-center gap-1.5 font-extrabold">
+          <CheckCircle2 className="size-3.5" aria-hidden="true" /> Ready
         </span>
       );
     case "error":
       return (
-        <span className="inline-flex items-center gap-1 text-destructive">
-          <CircleAlert className="size-3" aria-hidden="true" /> Failed
+        <span className="inline-flex items-center gap-1.5 font-extrabold">
+          <CircleAlert className="size-3.5" aria-hidden="true" /> Failed
         </span>
       );
   }
@@ -136,44 +148,41 @@ export function UploadQueue() {
   const active = items.some((item) => item.phase === "uploading" || item.phase === "indexing");
 
   return (
-    <div className="rounded-xl border bg-card">
-      <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
-        <p className="text-sm font-medium">
-          Uploads <span className="font-normal text-muted-foreground">· {items.length}</span>
-        </p>
+    <Card className="gap-3 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-lg font-black tracking-[-0.02em]">
+          Uploads &middot; {items.length}
+        </h3>
         {!active ? (
-          <Button variant="ghost" size="xs" onClick={clearFinished}>
+          <Button variant="outline" size="sm" onClick={clearFinished}>
             Clear
           </Button>
         ) : null}
       </div>
-      <ul className="divide-y" aria-live="polite">
+      <ul className="flex flex-col divide-y divide-[var(--bb-line)]" aria-live="polite">
         {items.map((item) => (
-          <li key={item.key} className="flex items-center gap-3 px-4 py-3">
-            <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="truncate font-medium">{item.name}</span>
-                <span className="shrink-0 text-xs">
-                  <PhaseLabel item={item} />
-                </span>
+          <li
+            key={item.key}
+            className="grid grid-cols-1 items-center gap-2 py-2.5 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_minmax(140px,0.55fr)] sm:gap-4"
+          >
+            <div className="min-w-0">
+              <b className="block truncate text-[15px] font-extrabold">{item.name}</b>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                <PhaseLabel item={item} />
+                <span>&middot;</span>
+                <span className="truncate">{item.phase === "error" && item.error ? item.error : formatBytes(item.size)}</span>
               </div>
-              <Progress
-                value={PHASE_PROGRESS[item.phase]}
-                className={cn(
-                  "mt-2",
-                  item.phase === "error" && "[&_[data-slot=progress-indicator]]:bg-destructive",
-                  (item.phase === "uploading" || item.phase === "indexing") && "animate-pulse"
-                )}
-                aria-label={`${item.name} progress`}
-              />
-              <p className="mt-1.5 truncate text-xs text-muted-foreground">
-                {item.phase === "error" && item.error ? item.error : formatBytes(item.size)}
-              </p>
             </div>
+            <Progress
+              value={PHASE_PROGRESS[item.phase]}
+              className={cn(
+                item.phase === "error" && "[&_[data-slot=progress-indicator]]:bg-destructive"
+              )}
+              aria-label={`${item.name} progress`}
+            />
           </li>
         ))}
       </ul>
-    </div>
+    </Card>
   );
 }

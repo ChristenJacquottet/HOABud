@@ -36,9 +36,10 @@ export default function PrivacyPage() {
     >
       <LegalSection id="who-we-are" title="1. Who we are">
         <p>
-          This policy explains how [Company legal name] (&ldquo;HOA Bud,&rdquo; &ldquo;we,&rdquo; &ldquo;us&rdquo;)
-          handles information when you use HOA Bud at <a href="https://hoabud.com">hoabud.com</a> (the
-          &ldquo;Service&rdquo;). It should be read together with our <Link href="/terms">Terms of Service</Link>.
+          This policy explains how HOA Bud (&ldquo;HOA Bud,&rdquo; &ldquo;we,&rdquo; &ldquo;us&rdquo;) handles
+          information when you use HOA Bud at <a href="https://hoabud.com">hoabud.com</a> (the &ldquo;Service&rdquo;).
+          It should be read together with our <Link href="/terms">Terms of Service</Link> and{" "}
+          <Link href="/data-deletion">Data Deletion Instructions</Link>.
         </p>
         <p>
           For the documents and content a workspace uploads, the workspace (for example, a management company or
@@ -50,8 +51,9 @@ export default function PrivacyPage() {
       <LegalSection id="what-we-collect" title="2. Information we collect">
         <ul>
           <li>
-            <strong>Account information:</strong> your name, email address, password (stored hashed by our
-            authentication provider) and role in a workspace.
+            <strong>Account information:</strong> your name, email address, profile photo URL (if provided by a social
+            sign-in provider such as Facebook, Apple, Microsoft, or Google), password (stored hashed by our
+            authentication provider when you use email/password), and role in a workspace.
           </li>
           <li>
             <strong>Workspace and community information:</strong> workspace and community names and details, team
@@ -80,7 +82,7 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection id="personal-info-in-documents" title="3. Personal information inside HOA documents">
+      <LegalSection id="personal-info-in-documents" title="3. Personal information inside HOA documents" isKey>
         <p>
           Governing documents, minutes and similar records can include owners&rsquo; names, lot numbers, addresses or
           other personal information. You control what you upload. Please upload only what you need to answer
@@ -151,12 +153,25 @@ export default function PrivacyPage() {
 
       <LegalSection id="retention" title="7. Retention and deletion">
         <ul>
-          <li>You can delete documents at any time; their extracted text and embeddings are deleted with them.</li>
           <li>
-            You can ask us to delete your account or workspace by emailing <ContactLink />. We complete deletion within
-            30 days, except for information we must keep for legal, tax or accounting reasons (such as invoices).
+            You can delete uploaded documents at any time; their stored PDF file, extracted text, embeddings, and
+            cached page layouts are deleted with them. You can also delete individual conversations and saved board
+            items inside the app.
           </li>
-          <li>Backups roll off on their normal schedule after deletion.</li>
+          <li>
+            While signed in, you can permanently delete your HOA Bud account (including linked Facebook, Apple,
+            Microsoft, or Google sign-ins, your profile, personal conversations, and any workspace where you are the
+            only member) in <Link href="/settings">Settings &rarr; General &rarr; Delete account</Link>.
+          </li>
+          <li>
+            If you cannot sign in or need assistance deleting data (including after removing Facebook Login), submit a
+            deletion request through our <Link href="/data-deletion">Data Deletion page</Link> to receive a tracking
+            reference for manual verification and review.
+          </li>
+          <li>
+            Backups roll off on our infrastructure provider&rsquo;s standard schedule after deletion, and billing or
+            tax records may be kept where required by law.
+          </li>
           <li>We keep logs and error reports only as long as needed for security and troubleshooting.</li>
         </ul>
       </LegalSection>
@@ -176,7 +191,9 @@ export default function PrivacyPage() {
           information for cross-context behavioral advertising.
         </p>
         <p>
-          To make a request, email <ContactLink />. We will respond within the time required by law. If your
+          To delete your account immediately while signed in, use{" "}
+          <Link href="/settings">Settings &rarr; General &rarr; Delete account</Link>. To submit a deletion or privacy
+          request without signing in, use our <Link href="/data-deletion">Data Deletion request form</Link>. If your
           information was uploaded by a workspace (for example, your HOA&rsquo;s management company), we may refer your
           request to that workspace, which controls that content.
         </p>
@@ -205,9 +222,9 @@ export default function PrivacyPage() {
 
       <LegalSection id="contact" title="13. Contact">
         <p>
-          Questions or requests about privacy? Email <ContactLink />.
-          <br />
-          [Company legal name], [Mailing address]
+          For account or data deletion requests, submit a tracked request on our{" "}
+          <Link href="/data-deletion">Data Deletion page</Link>. For general privacy questions, you can also reach HOA
+          Bud at <ContactLink />.
         </p>
       </LegalSection>
     </LegalPage>

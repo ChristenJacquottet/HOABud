@@ -57,6 +57,32 @@ isOneToOne: true
                   Relationships: [
                     
                   ]
+                },"community_tasks": {
+                  Row: {
+                    "completed_at": string | null,"created_at": string,"created_by": string,"id": string,"org_id": string,"property_id": string,"source_label": string | null,"source_url": string | null,"status": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "completed_at"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"org_id": string,"property_id": string,"source_label"?: string | null,"source_url"?: string | null,"status"?: string,"title": string
+                  }
+                  Update: {
+                    "completed_at"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"org_id"?: string,"property_id"?: string,"source_label"?: string | null,"source_url"?: string | null,"status"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "community_tasks_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "community_tasks_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"conversations": {
                   Row: {
                     "created_at": string,"id": string,"org_id": string,"property_id": string,"title": string,"updated_at": string,"user_id": string | null
@@ -82,6 +108,20 @@ isOneToOne: false
       referencedRelation: "properties"
       referencedColumns: ["id"]
     }
+                  ]
+                },"data_deletion_requests": {
+                  Row: {
+                    "auth_user_id": string | null,"created_at": string,"details": string | null,"email": string,"id": string,"reference_code": string,"scope": string,"status": string,"updated_at": string,"workspace_name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth_user_id"?: string | null,"created_at"?: string,"details"?: string | null,"email": string,"id"?: string,"reference_code": string,"scope": string,"status"?: string,"updated_at"?: string,"workspace_name"?: string | null
+                  }
+                  Update: {
+                    "auth_user_id"?: string | null,"created_at"?: string,"details"?: string | null,"email": string,"id"?: string,"reference_code": string,"scope": string,"status"?: string,"updated_at"?: string,"workspace_name"?: string | null
+                  }
+                  Relationships: [
+
                   ]
                 },"document_chunks": {
                   Row: {
@@ -147,16 +187,48 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"documents": {
+                },"document_pages": {
                   Row: {
-                    "chunk_count": number,"created_at": string,"error_message": string | null,"id": string,"metadata": NonNullable<Json>,"mime_type": string,"name": string,"org_id": string,"property_id": string,"size_bytes": number,"status": string,"storage_path": string,"updated_at": string,"uploaded_by": string | null
+                    "created_at": string,"document_id": string,"lines": NonNullable<Json>,"org_id": string,"page_number": number,"property_id": string,"source": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "chunk_count"?: number,"created_at"?: string,"error_message"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"mime_type"?: string,"name": string,"org_id": string,"property_id": string,"size_bytes"?: number,"status"?: string,"storage_path": string,"updated_at"?: string,"uploaded_by"?: string | null
+                    "created_at"?: string,"document_id": string,"lines"?: NonNullable<Json>,"org_id": string,"page_number": number,"property_id": string,"source": string
                   }
                   Update: {
-                    "chunk_count"?: number,"created_at"?: string,"error_message"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"mime_type"?: string,"name"?: string,"org_id"?: string,"property_id"?: string,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"updated_at"?: string,"uploaded_by"?: string | null
+                    "created_at"?: string,"document_id"?: string,"lines"?: NonNullable<Json>,"org_id"?: string,"page_number"?: number,"property_id"?: string,"source"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "document_pages_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "documents"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_pages_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "document_pages_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"documents": {
+                  Row: {
+                    "chunk_count": number,"created_at": string,"doc_type": string | null,"effective_date": string | null,"error_message": string | null,"id": string,"metadata": NonNullable<Json>,"mime_type": string,"name": string,"org_id": string,"property_id": string,"size_bytes": number,"status": string,"storage_path": string,"updated_at": string,"uploaded_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chunk_count"?: number,"created_at"?: string,"doc_type"?: string | null,"effective_date"?: string | null,"error_message"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"mime_type"?: string,"name": string,"org_id": string,"property_id": string,"size_bytes"?: number,"status"?: string,"storage_path": string,"updated_at"?: string,"uploaded_by"?: string | null
+                  }
+                  Update: {
+                    "chunk_count"?: number,"created_at"?: string,"doc_type"?: string | null,"effective_date"?: string | null,"error_message"?: string | null,"id"?: string,"metadata"?: NonNullable<Json>,"mime_type"?: string,"name"?: string,"org_id"?: string,"property_id"?: string,"size_bytes"?: number,"status"?: string,"storage_path"?: string,"updated_at"?: string,"uploaded_by"?: string | null
                   }
                   Relationships: [
                     {
@@ -316,6 +388,38 @@ isOneToOne: false
       columns: ["org_id"]
 isOneToOne: false
       referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"saved_answers": {
+                  Row: {
+                    "answer_markdown": string,"citations": NonNullable<Json>,"conversation_id": string | null,"created_at": string,"created_by": string,"id": string,"note": string | null,"org_id": string,"property_id": string,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer_markdown": string,"citations"?: NonNullable<Json>,"conversation_id"?: string | null,"created_at"?: string,"created_by": string,"id"?: string,"note"?: string | null,"org_id": string,"property_id": string,"title": string
+                  }
+                  Update: {
+                    "answer_markdown"?: string,"citations"?: NonNullable<Json>,"conversation_id"?: string | null,"created_at"?: string,"created_by"?: string,"id"?: string,"note"?: string | null,"org_id"?: string,"property_id"?: string,"title"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "saved_answers_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_answers_org_id_fkey"
+      columns: ["org_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "saved_answers_property_id_fkey"
+      columns: ["property_id"]
+isOneToOne: false
+      referencedRelation: "properties"
       referencedColumns: ["id"]
     }
                   ]

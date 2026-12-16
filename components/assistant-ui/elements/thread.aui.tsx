@@ -7,6 +7,9 @@ import {
 } from "@/components/assistant-ui/elements/attachment.aui";
 import { File, getFileHref } from "@/components/assistant-ui/elements/file";
 import { MessageSources } from "@/components/chat/message-sources";
+import { AnswerWorkflowActions } from "@/components/chat/answer-workflow-actions";
+import { Bud, type BudMood } from "@/components/bud";
+import Link from "next/link";
 import { ThreadFollowupSuggestions } from "@/components/assistant-ui/elements/follow-up-suggestions.aui";
 import { Image } from "@/components/assistant-ui/elements/image";
 import { MarkdownText } from "@/components/assistant-ui/elements/markdown-text";
@@ -54,6 +57,7 @@ import {
   ChevronRightIcon,
   CopyIcon,
   DownloadIcon,
+  Mic,
   MicIcon,
   MoreHorizontalIcon,
   PencilIcon,
@@ -61,6 +65,7 @@ import {
   RefreshCwIcon,
   TriangleAlertIcon,
   Loader2Icon,
+  Square,
   SquareIcon,
   PlayIcon,
   ThumbsDownIcon,
@@ -532,23 +537,25 @@ const Composer: FC<{ autoFocus: boolean }> = ({ autoFocus }) => {
       <ComposerPrimitive.AttachmentDropzone asChild>
         <div
           data-slot="aui_composer-shell"
-          className="border-foreground/10 focus-within:border-foreground/25 data-[dragging=true]:border-ring flex w-full cursor-text flex-col gap-2 rounded-(--composer-radius) border bg-(--composer-bg) p-(--composer-padding) transition-[border-color] data-[dragging=true]:border-dashed data-[dragging=true]:bg-[color-mix(in_oklab,var(--color-accent)_50%,var(--color-background))]"
+          className="flex w-full cursor-text items-end gap-2.5"
         >
-          <ComposerAttachments />
-          <ComposerPrimitive.Input
-            placeholder="Ask about your community's documents…"
-            className="aui-composer-input caret-primary placeholder:text-muted-foreground/60 max-h-48 min-h-10 w-full resize-none bg-transparent px-2.5 py-1 text-base leading-6 outline-none"
-            rows={1}
-            autoFocus={autoFocus}
-            enterKeyHint="send"
-            aria-label="Message input"
-          />
+          <div className="flex min-w-0 flex-1 flex-col rounded-lg border-[3px] border-border bg-card px-3.5 py-2 focus-within:outline-[3px] focus-within:outline-offset-[2px] focus-within:outline-ring">
+            <ComposerAttachments />
+            <ComposerPrimitive.Input
+              placeholder="Ask about your community's documents…"
+              className="aui-composer-input max-h-44 min-h-8 w-full resize-none bg-transparent py-0.5 text-base leading-6 font-medium text-foreground placeholder:text-muted-foreground outline-none"
+              rows={1}
+              autoFocus={autoFocus}
+              enterKeyHint="send"
+              aria-label="Ask Bud a question"
+            />
+          </div>
           <ComposerAction />
         </div>
       </ComposerPrimitive.AttachmentDropzone>
       {/* HOA Bud: answers are informational; users verify against the cited page. */}
-      <p className="aui-composer-disclaimer text-muted-foreground/80 mt-2 px-2 text-center text-[0.7rem] leading-4">
-        Informational only. Verify against the cited page; not legal advice.
+      <p className="aui-composer-disclaimer mt-2 text-center text-[13px] font-medium text-muted-foreground">
+        Bud shows what the documents say. It isn&apos;t legal advice.
       </p>
     </ComposerPrimitive.Root>
   );
@@ -574,36 +581,41 @@ const ComposerAction: FC = () => {
         // HOA Bud: chat attachments are not supported; documents are uploaded per property.
         <span />
       )}
-      <div className="flex items-center gap-1.5">
-        <AuiIf condition={(s) => s.thread.capabilities.dictation}>
+      <div className="flex items-center gap-2">
+        <AuiIf
+          condition={(s) =>
+            s.thread.capabilities.dictation &&
+            !s.thread.isDisabled &&
+            s.composer.isEditing
+          }
+        >
           <AuiIf condition={(s) => s.composer.dictation == null}>
             <ComposerPrimitive.Dictate asChild>
-              <TooltipIconButton
-                tooltip="Voice input"
-                side="bottom"
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="aui-composer-dictate text-muted-foreground hover:text-foreground size-7 rounded-full"
-                aria-label="Start voice input"
+                className="aui-composer-dictate inline-flex min-h-11 size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border-[3px] border-border bg-card text-foreground bb-shadow-sm bb-press-sm hover:bg-[var(--bb-yellow)] hover:text-[#152232] focus-visible:outline-[3px] focus-visible:outline-offset-[2px] focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45"
+                aria-label="Dictate question"
+                title="Dictate your question"
               >
-                <MicIcon className="aui-composer-dictate-icon size-4" />
-              </TooltipIconButton>
+                <Mic className="aui-composer-dictate-icon size-5" aria-hidden="true" />
+              </button>
             </ComposerPrimitive.Dictate>
           </AuiIf>
           <AuiIf condition={(s) => s.composer.dictation != null}>
             <ComposerPrimitive.StopDictation asChild>
-              <TooltipIconButton
-                tooltip="Stop dictation"
-                side="bottom"
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                className="aui-composer-stop-dictation text-destructive size-7 rounded-full"
-                aria-label="Stop voice input"
+                className="aui-composer-stop-dictation inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-[3px] border-border bg-[var(--bb-yellow)] px-3 text-sm font-extrabold text-[#152232] bb-shadow-sm bb-press-sm focus-visible:outline-[3px] focus-visible:outline-offset-[2px] focus-visible:outline-ring"
+                aria-label="Stop dictation"
+                title="Stop dictation"
               >
-                <SquareIcon className="aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current" />
-              </TooltipIconButton>
+                <Square
+                  className="aui-composer-stop-dictation-icon size-3.5 animate-pulse fill-current motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                <span className="hidden sm:inline">Listening</span>
+                <span className="sr-only sm:hidden">Listening</span>
+              </button>
             </ComposerPrimitive.StopDictation>
           </AuiIf>
         </AuiIf>
@@ -616,32 +628,28 @@ const ComposerAction: FC = () => {
           }
         >
           <ComposerPrimitive.Send asChild>
-            <TooltipIconButton
-              tooltip="Send message"
-              side="bottom"
+            <Button
               type="button"
               variant="default"
-              size="icon"
-              className="aui-composer-send size-7 rounded-full"
-              aria-label="Send message"
+              size="lg"
+              className="aui-composer-send min-h-[52px] shrink-0 px-5"
+              aria-label="Ask Bud"
             >
-              <ArrowUpIcon className="aui-composer-send-icon size-4" />
-            </TooltipIconButton>
+              Ask
+            </Button>
           </ComposerPrimitive.Send>
         </AuiIf>
         <AuiIf condition={shouldShowComposerResume}>
           <ComposerPrimitive.Resume asChild>
-            <TooltipIconButton
-              tooltip="Resume generating"
-              side="bottom"
+            <Button
               type="button"
               variant="default"
-              size="icon"
-              className="aui-composer-resume size-7 rounded-full"
+              size="lg"
+              className="aui-composer-resume min-h-[52px] shrink-0 px-5"
               aria-label="Resume generating"
             >
-              <PlayIcon className="aui-composer-resume-icon size-4" />
-            </TooltipIconButton>
+              Resume
+            </Button>
           </ComposerPrimitive.Resume>
         </AuiIf>
         <AuiIf
@@ -654,12 +662,13 @@ const ComposerAction: FC = () => {
           <ComposerPrimitive.Cancel asChild>
             <Button
               type="button"
-              variant="default"
-              size="icon"
-              className="aui-composer-cancel size-7 rounded-full"
+              variant="destructive"
+              size="lg"
+              className="aui-composer-cancel min-h-[52px] shrink-0 px-5"
               aria-label={isSending ? "Cancel sending" : "Stop generating"}
             >
               <SquareIcon className="aui-composer-cancel-icon size-3.5 fill-current" />
+              Stop
             </Button>
           </ComposerPrimitive.Cancel>
         </AuiIf>
@@ -669,32 +678,46 @@ const ComposerAction: FC = () => {
 };
 
 const MessageError: FC = () => {
+  const errorText = useAuiState((s) =>
+    s.message.status?.type === "incomplete" && s.message.status.reason === "error"
+      ? String(s.message.status.error ?? "")
+      : ""
+  );
+  const isBillingError = /trial|limit|plan|billing/i.test(errorText);
+
   return (
     <MessagePrimitive.Error>
-      <ErrorPrimitive.Root className="aui-message-error-root group/error border-destructive bg-destructive/10 text-destructive dark:bg-destructive/5 data-[run-state=in-progress]:border-border data-[run-state=in-progress]:bg-muted/40 data-[run-state=in-progress]:text-muted-foreground mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border p-3 text-sm data-[run-state=stale]:border-amber-500/40 data-[run-state=stale]:bg-amber-500/10 data-[run-state=stale]:text-amber-800 dark:text-red-200 dark:data-[run-state=stale]:bg-amber-500/5 dark:data-[run-state=stale]:text-amber-200">
-        <TriangleAlertIcon className="hidden size-4 shrink-0 group-data-[run-state=stale]/error:block" />
-        <Loader2Icon className="hidden size-4 shrink-0 animate-spin group-data-[run-state=in-progress]/error:block motion-reduce:animate-none" />
-        <ErrorPrimitive.Message className="aui-message-error-message line-clamp-2 min-w-0 flex-1" />
-        <ActionBarPrimitive.Resume asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 border-amber-500/40 bg-transparent hover:bg-amber-500/15 disabled:hidden dark:border-amber-400/30"
-          >
-            <PlayIcon className="size-3.5" />
-            Resume
-          </Button>
-        </ActionBarPrimitive.Resume>
-        <ActionBarPrimitive.RefreshRun asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 disabled:hidden"
-          >
-            <RefreshCwIcon className="size-3.5" />
-            Refresh
-          </Button>
-        </ActionBarPrimitive.RefreshRun>
+      <ErrorPrimitive.Root
+        className={cn(
+          "aui-message-error-root group/error mt-2 flex flex-col gap-3 rounded-lg border-[3px] border-border p-4 text-[15px] font-bold bb-shadow",
+          isBillingError
+            ? "bg-[var(--bb-yellow)] text-[#152232]"
+            : "bg-destructive text-destructive-foreground"
+        )}
+      >
+        <div className="flex items-start gap-2.5">
+          <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
+          <ErrorPrimitive.Message className="aui-message-error-message min-w-0 flex-1" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isBillingError ? (
+            <Button asChild size="sm" variant="outline">
+              <Link href="/settings?tab=billing">Choose a plan</Link>
+            </Button>
+          ) : null}
+          <ActionBarPrimitive.Resume asChild>
+            <Button variant="outline" size="sm" className="disabled:hidden">
+              <PlayIcon className="size-3.5" />
+              Resume
+            </Button>
+          </ActionBarPrimitive.Resume>
+          <ActionBarPrimitive.RefreshRun asChild>
+            <Button variant="outline" size="sm" className="disabled:hidden">
+              <RefreshCwIcon className="size-3.5" />
+              Try again
+            </Button>
+          </ActionBarPrimitive.RefreshRun>
+        </div>
       </ErrorPrimitive.Root>
     </MessagePrimitive.Error>
   );
@@ -709,103 +732,132 @@ const AssistantMessage: FC = () => {
   } = useContext(ThreadComponentsContext);
   const groupBy = TaskGroupComponent ? taskAwareGroupBy : messageGroupBy;
 
-  const ACTION_BAR_PT = "pt-1.5";
-  // Keep the action bar inside the contained root's paint box, then cancel its reserved space in flow.
-  const ACTION_BAR_HEIGHT = `min-h-7.5 ${ACTION_BAR_PT}`;
+  const isRunning = useAuiState((s) => s.message.status?.type === "running");
+  const isError = useAuiState(
+    (s) => s.message.status?.type === "incomplete" && s.message.status.reason === "error"
+  );
+  const isLast = useAuiState((s) => s.message.isLast);
+  const hasSources = useAuiState((s) =>
+    (s.message.parts as readonly { type: string }[]).some((p) => p.type === "source")
+  );
+  const hasText = useAuiState((s) =>
+    (s.message.parts as readonly { type: string; text?: string }[]).some(
+      (p) => p.type === "text" && Boolean(p.text?.trim())
+    )
+  );
+
+  const budMood: BudMood = isRunning
+    ? "thinking"
+    : isError
+      ? "sleep"
+      : isLast
+        ? hasSources
+          ? "found"
+          : hasText
+            ? "notfound"
+            : "logo"
+        : "logo";
 
   return (
     <MessagePrimitive.Root
       data-slot="aui_assistant-message-root"
       data-role="assistant"
-      className="fade-in slide-in-from-bottom-1 animate-in relative -mb-7.5 pb-7.5 duration-150 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
+      className="relative grid grid-cols-[34px_minmax(0,1fr)] items-start gap-2.5 sm:grid-cols-[44px_minmax(0,1fr)] sm:gap-3.5 [contain-intrinsic-size:auto_200px] [content-visibility:auto]"
     >
-      <div
-        data-slot="aui_assistant-message-content"
-        className="text-foreground px-2 leading-relaxed wrap-break-word"
-      >
-        <MessagePrimitive.GroupedParts groupBy={groupBy}>
-          {({ part, children }) => {
-            switch (part.type) {
-              case "group-chainOfThought":
-                return <div data-slot="aui_chain-of-thought">{children}</div>;
-              case "group-task":
-                return TaskGroupComponent ? (
-                  <TaskGroupComponent group={part} />
-                ) : null;
-              case "group-tool":
-                if (ToolGroup) {
-                  return <ToolGroup group={part}>{children}</ToolGroup>;
-                }
-                return (
-                  <DefaultToolGroup group={part}>{children}</DefaultToolGroup>
-                );
-              case "group-reasoning": {
-                if (ReasoningGroup) {
+      <div className="mt-1 w-full">
+        <Bud mood={budMood} className="w-full" />
+      </div>
+      <div className="min-w-0">
+        {isRunning && !hasText ? (
+          <p className="py-2 text-base font-extrabold text-foreground" role="status">
+            Reading your community&apos;s documents…
+          </p>
+        ) : null}
+        <div
+          data-slot="aui_assistant-message-content"
+          className={cn(
+            "text-foreground leading-relaxed wrap-break-word",
+            (hasText || !isRunning) && !isError && "rounded-lg border-[3px] border-border bg-card p-4 text-card-foreground bb-shadow sm:p-5"
+          )}
+        >
+          <MessagePrimitive.GroupedParts groupBy={groupBy}>
+            {({ part, children }) => {
+              switch (part.type) {
+                case "group-chainOfThought":
+                  return <div data-slot="aui_chain-of-thought">{children}</div>;
+                case "group-task":
+                  return TaskGroupComponent ? (
+                    <TaskGroupComponent group={part} />
+                  ) : null;
+                case "group-tool":
+                  if (ToolGroup) {
+                    return <ToolGroup group={part}>{children}</ToolGroup>;
+                  }
                   return (
-                    <ReasoningGroup group={part}>{children}</ReasoningGroup>
+                    <DefaultToolGroup group={part}>{children}</DefaultToolGroup>
+                  );
+                case "group-reasoning": {
+                  if (ReasoningGroup) {
+                    return (
+                      <ReasoningGroup group={part}>{children}</ReasoningGroup>
+                    );
+                  }
+                  const running = part.status.type === "running";
+                  return (
+                    <ReasoningRoot streaming={running}>
+                      <ReasoningTrigger
+                        active={running}
+                        duration={reasoningDuration(part.timing)}
+                      />
+                      <ReasoningContent aria-busy={running}>
+                        <ReasoningText>{children}</ReasoningText>
+                      </ReasoningContent>
+                    </ReasoningRoot>
                   );
                 }
-                const running = part.status.type === "running";
-                return (
-                  <ReasoningRoot streaming={running}>
-                    <ReasoningTrigger
-                      active={running}
-                      duration={reasoningDuration(part.timing)}
-                    />
-                    <ReasoningContent aria-busy={running}>
-                      <ReasoningText>{children}</ReasoningText>
-                    </ReasoningContent>
-                  </ReasoningRoot>
-                );
+                case "text":
+                  return <MarkdownText />;
+                case "reasoning":
+                  return <Reasoning {...part} />;
+                case "tool-call":
+                  return part.toolUI ?? <ToolFallbackComponent {...part} />;
+                case "data":
+                  return part.dataRendererUI;
+                case "file":
+                  return (
+                    <div data-slot="aui_assistant-message-file" className="py-1">
+                      <MessageFile {...part} />
+                    </div>
+                  );
+                case "image":
+                  return (
+                    <div data-slot="aui_assistant-message-image" className="py-1">
+                      <Image {...part} />
+                    </div>
+                  );
+                case "source":
+                  // HOA Bud: sources render once, below the answer (MessageSources).
+                  return null;
+                case "indicator":
+                  return null;
+                default:
+                  return null;
               }
-              case "text":
-                return <MarkdownText />;
-              case "reasoning":
-                return <Reasoning {...part} />;
-              case "tool-call":
-                return part.toolUI ?? <ToolFallbackComponent {...part} />;
-              case "data":
-                return part.dataRendererUI;
-              case "file":
-                return (
-                  <div data-slot="aui_assistant-message-file" className="py-1">
-                    <MessageFile {...part} />
-                  </div>
-                );
-              case "image":
-                return (
-                  <div data-slot="aui_assistant-message-image" className="py-1">
-                    <Image {...part} />
-                  </div>
-                );
-              case "source":
-                // HOA Bud: sources render once, below the answer (MessageSources).
-                return null;
-              case "indicator":
-                return (
-                  <span
-                    data-slot="aui_assistant-message-indicator"
-                    className="animate-pulse font-sans"
-                    aria-label="Assistant is working"
-                  >
-                    {"●"}
-                  </span>
-                );
-              default:
-                return null;
-            }
-          }}
-        </MessagePrimitive.GroupedParts>
-        <MessageSources />
-        <MessageError />
-      </div>
+            }}
+          </MessagePrimitive.GroupedParts>
+          <MessageSources />
+          <MessageError />
 
-      <div
-        data-slot="aui_assistant-message-footer"
-        className={cn("ms-2 flex items-center", ACTION_BAR_HEIGHT)}
-      >
-        <BranchPicker />
-        <AssistantActionBar />
+          {hasText && !isRunning ? (
+            <div
+              data-slot="aui_assistant-message-footer"
+              className="mt-4 flex flex-wrap items-center gap-2 border-t-[3px] border-border pt-3"
+            >
+              <BranchPicker />
+              <AssistantActionBar />
+            </div>
+          ) : null}
+        </div>
       </div>
     </MessagePrimitive.Root>
   );
@@ -815,65 +867,28 @@ const AssistantActionBar: FC = () => {
   return (
     <ActionBarPrimitive.Root
       hideWhenRunning
-      autohide="not-last"
-      className="aui-assistant-action-bar-root text-muted-foreground animate-in fade-in col-start-3 row-start-2 -ms-1 flex gap-1 duration-200"
+      autohide="never"
+      className="aui-assistant-action-bar-root flex flex-wrap items-center gap-2"
     >
       <ActionBarPrimitive.Copy asChild>
-        <TooltipIconButton tooltip="Copy">
+        <Button type="button" variant="outline" size="sm" className="min-h-9 border-2 px-3 shadow-none">
           <AuiIf condition={(s) => s.message.isCopied}>
-            <CheckIcon className="animate-in zoom-in-50 fade-in duration-200 ease-out" />
+            <CheckIcon className="size-4" />
+            Copied
           </AuiIf>
           <AuiIf condition={(s) => !s.message.isCopied}>
-            <CopyIcon className="animate-in zoom-in-75 fade-in duration-150" />
+            <CopyIcon className="size-4" />
+            Copy
           </AuiIf>
-        </TooltipIconButton>
+        </Button>
       </ActionBarPrimitive.Copy>
-      <AuiIf condition={(s) => s.thread.capabilities.feedback}>
-        <ActionBarPrimitive.FeedbackPositive asChild>
-          <TooltipIconButton
-            tooltip="Helpful"
-            className="data-[submitted=true]:bg-accent data-[submitted=true]:text-accent-foreground"
-          >
-            <ThumbsUpIcon />
-          </TooltipIconButton>
-        </ActionBarPrimitive.FeedbackPositive>
-        <ActionBarPrimitive.FeedbackNegative asChild>
-          <TooltipIconButton
-            tooltip="Not helpful"
-            className="data-[submitted=true]:bg-accent data-[submitted=true]:text-accent-foreground"
-          >
-            <ThumbsDownIcon />
-          </TooltipIconButton>
-        </ActionBarPrimitive.FeedbackNegative>
-      </AuiIf>
       <ActionBarPrimitive.Reload asChild>
-        <TooltipIconButton tooltip="Refresh">
-          <RefreshCwIcon />
-        </TooltipIconButton>
+        <Button type="button" variant="outline" size="sm" className="min-h-9 border-2 px-3 shadow-none">
+          <RefreshCwIcon className="size-4" />
+          Retry
+        </Button>
       </ActionBarPrimitive.Reload>
-      <ActionBarMorePrimitive.Root>
-        <ActionBarMorePrimitive.Trigger asChild>
-          <TooltipIconButton
-            tooltip="More"
-            className="data-[state=open]:bg-accent"
-          >
-            <MoreHorizontalIcon />
-          </TooltipIconButton>
-        </ActionBarMorePrimitive.Trigger>
-        <ActionBarMorePrimitive.Content
-          side="bottom"
-          align="start"
-          sideOffset={6}
-          className="aui-action-bar-more-content bg-popover text-popover-foreground data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:animate-in data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:animate-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 min-w-[8rem] overflow-hidden rounded-xl border p-1.5"
-        >
-          <ActionBarPrimitive.ExportMarkdown asChild>
-            <ActionBarMorePrimitive.Item className="aui-action-bar-more-item hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm outline-none select-none">
-              <DownloadIcon className="size-4" />
-              Export as Markdown
-            </ActionBarMorePrimitive.Item>
-          </ActionBarPrimitive.ExportMarkdown>
-        </ActionBarMorePrimitive.Content>
-      </ActionBarMorePrimitive.Root>
+      <AnswerWorkflowActions />
     </ActionBarPrimitive.Root>
   );
 };
@@ -918,7 +933,7 @@ const UserMessage: FC = () => {
       <UserMessageAttachments />
 
       <div className="aui-user-message-content-wrapper relative col-start-2 min-w-0">
-        <div className="aui-user-message-content peer bg-muted text-foreground rounded-(--composer-radius) px-4 py-2 wrap-break-word empty:hidden">
+        <div className="aui-user-message-content peer rounded-lg border-[3px] border-border bg-[var(--bb-blue)] px-4 py-2.5 font-extrabold text-[#152232] bb-shadow wrap-break-word empty:hidden">
           <MessagePrimitive.Parts
             components={{ File: UserFilePart, Image: UserImagePart }}
           />

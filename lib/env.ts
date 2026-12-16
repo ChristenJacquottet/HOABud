@@ -77,6 +77,10 @@ export function hasSupabaseConfig() {
   return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }
 
+export function hasSupabaseAdminConfig() {
+  return Boolean(env.NEXT_PUBLIC_SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY);
+}
+
 /** Stripe price ids per self-serve plan and interval. */
 export function stripePriceCatalog(): PriceCatalog {
   return {

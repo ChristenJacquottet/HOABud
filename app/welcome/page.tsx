@@ -3,13 +3,16 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { OnboardingShell } from "@/components/auth/onboarding-shell";
 import { FormAlert } from "@/components/auth/form-alert";
+import { Bud } from "@/components/bud";
 import {
   CommunityForm,
   InvitationList,
+  SampleWorkspaceCard,
   WorkspaceForm,
   type PendingInvitation
 } from "@/components/auth/welcome-forms";
 import { getAuthedContext, isManagerRole, type OrgRole } from "@/lib/auth/access";
+import { getUserAvatarUrl, getUserDisplayName } from "@/lib/auth/user-display";
 import { WORKSPACE_COOKIE } from "@/lib/app/context";
 import { ensureUserProfile } from "@/lib/profiles";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
@@ -59,6 +62,9 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
   await ensureUserProfile(user);
   const params = await searchParams;
 
+  const displayName = getUserDisplayName(user);
+  const avatarUrl = getUserAvatarUrl(user);
+
   const { data: membershipRows } = await supabase
     .from("memberships")
     .select("org_id, role, organizations(name)")
@@ -80,12 +86,27 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
           .eq("org_id", managed.org_id)
           .eq("status", "active");
         if (!count) {
+          const workspaceName = one(managed.organizations)?.name ?? "your workspace";
           return (
-            <OnboardingShell email={user.email ?? ""} step={1}>
-              <CommunityForm
-                orgId={managed.org_id}
-                workspaceName={one(managed.organizations)?.name ?? "your workspace"}
-              />
+            <OnboardingShell
+              email={user.email ?? ""}
+              displayName={displayName}
+              avatarUrl={avatarUrl}
+              step={1}
+            >
+              <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-5">
+                <Bud mood="idle" className="w-full" />
+                <div>
+                  <h1 className="text-balance text-[clamp(1.85rem,4.6vw,2.75rem)] leading-none font-black tracking-[-0.035em]">
+                    Now, your first community.
+                  </h1>
+                  <p className="mt-2.5 text-[17px] text-muted-foreground">
+                    Communities in <b className="font-extrabold text-foreground">{workspaceName}</b> each keep their own
+                    documents and chats.
+                  </p>
+                </div>
+              </div>
+              <CommunityForm orgId={managed.org_id} workspaceName={workspaceName} />
             </OnboardingShell>
           );
         }
@@ -96,20 +117,27 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
 
   const confirmed = Boolean(user.email_confirmed_at);
   const invitations = confirmed && user.email ? await loadInvitations(user.email.toLowerCase()) : [];
-  const fullName = typeof user.user_metadata?.full_name === "string" ? user.user_metadata.full_name.trim() : "";
-  const firstName = fullName.split(/\s+/)[0];
+  const firstName = displayName ? displayName.split(/\s+/)[0] : "";
 
   return (
-    <OnboardingShell email={user.email ?? ""} step={0}>
-      <div className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-semibold tracking-tight">
-          {firstName ? `Welcome to HOA Bud, ${firstName}` : "Welcome to HOA Bud"}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {invitations.length
-            ? "Join a workspace you were invited to, or set up your own."
-            : "Set up your workspace and first community, then upload its governing documents."}
-        </p>
+    <OnboardingShell
+      email={user.email ?? ""}
+      displayName={displayName}
+      avatarUrl={avatarUrl}
+      step={0}
+    >
+      <div className="grid grid-cols-[72px_minmax(0,1fr)] items-center gap-4 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-5">
+        <Bud mood="wave" className="w-full" />
+        <div>
+          <h1 className="text-balance text-[clamp(1.85rem,4.6vw,2.75rem)] leading-none font-black tracking-[-0.035em]">
+            {firstName ? `Welcome to HOA Bud, ${firstName}.` : "Welcome to HOA Bud."}
+          </h1>
+          <p className="mt-2.5 text-[17px] text-muted-foreground">
+            {invitations.length
+              ? "Join a workspace you were invited to, explore a sample community, or set up your own."
+              : "Explore a ready-to-use sample community in one click, or set up your own workspace."}
+          </p>
+        </div>
       </div>
       {!confirmed ? (
         <FormAlert variant="info">
@@ -117,6 +145,7 @@ export default async function WelcomePage({ searchParams }: WelcomePageProps) {
         </FormAlert>
       ) : null}
       {invitations.length ? <InvitationList invitations={invitations} /> : null}
+      <SampleWorkspaceCard />
       <WorkspaceForm hasInvitations={invitations.length > 0} />
     </OnboardingShell>
   );

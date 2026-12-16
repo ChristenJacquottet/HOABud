@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Copy, MailPlus, MoreHorizontal, UserMinus, Users, X } from "lucide-react";
+import { Copy, MailPlus, MoreHorizontal, Plus, UserMinus, X } from "lucide-react";
 import { inviteMember, removeMember, revokeInvitation, updateMemberRole } from "@/app/(app)/settings/actions";
 import {
   AlertDialog,
@@ -14,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from "@/components/ui/alert-dialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,11 +41,9 @@ import type { SettingsInvitation, SettingsMember, SettingsWorkspace } from "./ty
 
 type InviteRole = "admin" | "member";
 
-function initials(member: Pick<SettingsMember, "displayName" | "email">) {
-  const source = member.displayName?.trim() || member.email.split("@")[0];
-  const parts = source.split(/[\s._-]+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0][0] + parts[1][0] : source.slice(0, 2);
-  return letters.toUpperCase();
+function initialLetter(member: Pick<SettingsMember, "displayName" | "email">) {
+  const source = member.displayName?.trim() || member.email;
+  return (source[0] || "U").toUpperCase();
 }
 
 async function copyToClipboard(text: string) {
@@ -89,7 +86,8 @@ export function TeamSettings({
     startRoleChange(async () => {
       const result = await updateMemberRole({ orgId: workspace.id, userId: member.userId, role });
       setRoleUpdating(null);
-      if (result.ok) toast.success(`${member.displayName ?? member.email} is now ${role === "admin" ? "an admin" : "a member"}.`);
+      if (result.ok)
+        toast.success(`${member.displayName ?? member.email} is now ${role === "admin" ? "an admin" : "a member"}.`);
       else toast.error(result.error);
     });
   }
@@ -123,158 +121,227 @@ export function TeamSettings({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Team</CardTitle>
+    <div className="flex flex-col gap-5">
+      <Card className="gap-0 pb-0">
+        <CardHeader className="pb-4">
+          <CardTitle className="text-[22px]">Team</CardTitle>
           <CardDescription>
             {members.length} {members.length === 1 ? "person" : "people"} in {workspace.name}.
             {isOwner ? " Owners can change roles." : " Only the owner can change roles."}
           </CardDescription>
           <CardAction>
-            <Button onClick={() => setInviteOpen(true)}>
-              <MailPlus aria-hidden="true" />
+            <Button size="sm" onClick={() => setInviteOpen(true)}>
+              <Plus aria-hidden="true" />
               Invite
             </Button>
           </CardAction>
         </CardHeader>
         <CardContent className="px-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="pl-4">Member</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead className="hidden sm:table-cell">Joined</TableHead>
-                <TableHead className="w-12 pr-4">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {members.map((member) => {
-                const isSelf = member.userId === currentUserId;
-                const editableRole = isOwner && !isSelf && member.role !== "owner";
-                const name = member.displayName ?? member.email;
-                return (
-                  <TableRow key={member.userId}>
-                    <TableCell className="pl-4">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Avatar>
-                          <AvatarFallback className="text-xs">{initials(member)}</AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 truncate font-medium">
-                            <span className="truncate">{name}</span>
-                            {isSelf ? <span className="text-xs font-normal text-muted-foreground">(you)</span> : null}
+          {/* Desktop table */}
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Member</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Joined</TableHead>
+                  <TableHead className="w-14">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {members.map((member) => {
+                  const isSelf = member.userId === currentUserId;
+                  const editableRole = isOwner && !isSelf && member.role !== "owner";
+                  const name = member.displayName ?? member.email;
+                  return (
+                    <TableRow key={member.userId}>
+                      <TableCell>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-border bg-[var(--bb-yellow)] text-sm font-black text-[#152232]">
+                            {initialLetter(member)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 truncate font-extrabold">
+                              <span className="truncate">{name}</span>
+                              {isSelf ? <span className="text-xs font-bold text-muted-foreground">(you)</span> : null}
+                            </div>
+                            {member.displayName ? (
+                              <div className="truncate text-[13.5px] text-muted-foreground">{member.email}</div>
+                            ) : null}
                           </div>
-                          {member.displayName ? (
-                            <div className="truncate text-xs text-muted-foreground">{member.email}</div>
-                          ) : null}
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        {editableRole ? (
+                          <Select
+                            value={member.role}
+                            onValueChange={(value) => changeRole(member, value)}
+                            disabled={roleUpdating === member.userId}
+                          >
+                            <SelectTrigger size="sm" className="w-32" aria-label={`Role for ${name}`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent align="start">
+                              <SelectItem value="admin">Admin</SelectItem>
+                              <SelectItem value="member">Member</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Badge variant={member.role === "owner" ? "default" : "info"} tabIndex={0}>
+                                <span className="size-[7px] rounded-full bg-[#152232]" aria-hidden="true" />
+                                {ROLE_LABELS[member.role]}
+                              </Badge>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-60">{ROLE_DESCRIPTIONS[member.role]}</TooltipContent>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                      <TableCell>{member.joinedAt}</TableCell>
+                      <TableCell className="text-right">
+                        {canRemove(member) ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="outline" size="icon-sm" aria-label={`Actions for ${name}`}>
+                                <MoreHorizontal />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuItem variant="destructive" onSelect={() => setRemoveTarget(member)}>
+                                <UserMinus aria-hidden="true" />
+                                Remove from workspace
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Mobile cards */}
+          <div className="divide-y-[3px] divide-border border-t-[3px] border-border md:hidden">
+            {members.map((member) => {
+              const isSelf = member.userId === currentUserId;
+              const editableRole = isOwner && !isSelf && member.role !== "owner";
+              const name = member.displayName ?? member.email;
+              return (
+                <div key={member.userId} className="flex flex-col gap-2.5 px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-border bg-[var(--bb-yellow)] text-sm font-black text-[#152232]">
+                        {initialLetter(member)}
+                      </span>
+                      <div className="min-w-0">
+                        <b className="block truncate font-extrabold">
+                          {name} {isSelf ? "(you)" : ""}
+                        </b>
+                        {member.displayName ? (
+                          <small className="block truncate text-xs text-muted-foreground">{member.email}</small>
+                        ) : null}
                       </div>
-                    </TableCell>
-                    <TableCell>
-                      {editableRole ? (
-                        <Select
-                          value={member.role}
-                          onValueChange={(value) => changeRole(member, value)}
-                          disabled={roleUpdating === member.userId}
-                        >
-                          <SelectTrigger size="sm" className="w-28" aria-label={`Role for ${name}`}>
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent align="start">
-                            <SelectItem value="admin">Admin</SelectItem>
-                            <SelectItem value="member">Member</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Badge variant={member.role === "member" ? "outline" : "secondary"} tabIndex={0}>
-                              {ROLE_LABELS[member.role]}
-                            </Badge>
-                          </TooltipTrigger>
-                          <TooltipContent className="max-w-60">{ROLE_DESCRIPTIONS[member.role]}</TooltipContent>
-                        </Tooltip>
-                      )}
-                    </TableCell>
-                    <TableCell className="hidden text-muted-foreground sm:table-cell">{member.joinedAt}</TableCell>
-                    <TableCell className="pr-4 text-right">
-                      {canRemove(member) ? (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`}>
-                              <MoreHorizontal />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem variant="destructive" onSelect={() => setRemoveTarget(member)}>
-                              <UserMinus aria-hidden="true" />
-                              Remove from workspace
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      ) : null}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                    </div>
+                    {canRemove(member) ? (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" size="icon-sm" aria-label={`Actions for ${name}`}>
+                            <MoreHorizontal />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-52">
+                          <DropdownMenuItem variant="destructive" onSelect={() => setRemoveTarget(member)}>
+                            <UserMinus aria-hidden="true" />
+                            Remove from workspace
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    {editableRole ? (
+                      <Select
+                        value={member.role}
+                        onValueChange={(value) => changeRole(member, value)}
+                        disabled={roleUpdating === member.userId}
+                      >
+                        <SelectTrigger size="sm" className="w-32" aria-label={`Role for ${name}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent align="start">
+                          <SelectItem value="admin">Admin</SelectItem>
+                          <SelectItem value="member">Member</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Badge variant={member.role === "owner" ? "default" : "info"}>
+                        <span className="size-[7px] rounded-full bg-[#152232]" aria-hidden="true" />
+                        {ROLE_LABELS[member.role]}
+                      </Badge>
+                    )}
+                    <span className="text-xs text-muted-foreground">Joined {member.joinedAt}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Pending invitations</CardTitle>
+          <CardTitle className="text-[22px]">Pending invitations</CardTitle>
           <CardDescription>Invitations expire after 14 days. Resend by inviting the same email again.</CardDescription>
         </CardHeader>
         <CardContent>
           {invitations.length ? (
-            <ul className="divide-y rounded-lg border">
+            <ul className="flex flex-col gap-2.5">
               {invitations.map((invitation) => (
-                <li key={invitation.id} className="flex items-center gap-3 px-3 py-2.5">
-                  <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted">
-                    <MailPlus className="size-4 text-muted-foreground" aria-hidden="true" />
-                  </div>
+                <li
+                  key={invitation.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-[3px] border-border bg-background px-3.5 py-3"
+                >
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium">{invitation.email}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {ROLE_LABELS[invitation.role]} ·{" "}
+                    <b className="block truncate font-extrabold">{invitation.email}</b>
+                    <small className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                      <span>{ROLE_LABELS[invitation.role]}</span>
+                      <span>&middot;</span>
                       {invitation.expired ? (
-                        <span className="text-destructive">Expired {invitation.expiresAt}</span>
+                        <Badge variant="destructive">Expired {invitation.expiresAt}</Badge>
                       ) : (
-                        `Expires ${invitation.expiresAt}`
+                        <span>Expires {invitation.expiresAt}</span>
                       )}
-                    </div>
+                    </small>
                   </div>
-                  {!invitation.expired ? (
-                    <Button variant="outline" size="sm" onClick={() => copyToClipboard(invitation.inviteUrl)}>
-                      <Copy aria-hidden="true" />
-                      <span className="hidden sm:inline">Copy invite link</span>
-                      <span className="sr-only sm:hidden">Copy invite link for {invitation.email}</span>
+                  <div className="flex items-center gap-2">
+                    {!invitation.expired ? (
+                      <Button variant="outline" size="sm" onClick={() => copyToClipboard(invitation.inviteUrl)}>
+                        <Copy aria-hidden="true" />
+                        <span>Copy invite link</span>
+                      </Button>
+                    ) : null}
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label={`Revoke invitation for ${invitation.email}`}
+                      onClick={() => setRevokeTarget(invitation)}
+                    >
+                      <X />
                     </Button>
-                  ) : null}
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Revoke invitation for ${invitation.email}`}
-                    onClick={() => setRevokeTarget(invitation)}
-                  >
-                    <X />
-                  </Button>
+                  </div>
                 </li>
               ))}
             </ul>
           ) : (
-            <div className="flex flex-col items-center rounded-lg border border-dashed px-6 py-8 text-center">
-              <div className="flex size-10 items-center justify-center rounded-full bg-muted">
-                <Users className="size-5 text-muted-foreground" aria-hidden="true" />
-              </div>
-              <h3 className="mt-4 text-sm font-medium">No pending invitations</h3>
+            <div className="flex flex-col items-center rounded-lg border-[3px] border-dashed border-border px-6 py-8 text-center">
+              <p className="text-base font-extrabold">No pending invitations</p>
               <p className="mt-1 text-sm text-muted-foreground">Invite board members, managers or staff by email.</p>
-              <Button variant="outline" className="mt-5" onClick={() => setInviteOpen(true)}>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => setInviteOpen(true)}>
                 <MailPlus aria-hidden="true" />
                 Invite teammate
               </Button>
@@ -384,7 +451,7 @@ function InviteDialog({
             <DialogTitle>Invite to {workspaceName}</DialogTitle>
             <DialogDescription>They join after signing in with this email address.</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
+          <div className="grid gap-1.5">
             <Label htmlFor="invite-email">Email</Label>
             <Input
               id="invite-email"
@@ -397,7 +464,7 @@ function InviteDialog({
               autoFocus
             />
           </div>
-          <div className="grid gap-2">
+          <div className="grid gap-1.5">
             <Label htmlFor="invite-role">Role</Label>
             <Select value={role} onValueChange={(value) => setRole(value as InviteRole)}>
               <SelectTrigger id="invite-role" className="w-full">
@@ -408,7 +475,7 @@ function InviteDialog({
                 <SelectItem value="admin">Admin</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</p>
+            <p className="text-sm text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</p>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={pending}>

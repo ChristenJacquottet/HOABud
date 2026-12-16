@@ -25,10 +25,11 @@ export default async function SignupPage({ searchParams }: SignupPageProps) {
     <AuthShell
       title="Create your account"
       description="Start your 14-day free trial. Upload your governing documents and get cited answers in minutes."
+      quote={["14 days free.", "5 communities, 50 PDFs, 150 questions. No card."]}
       footer={
         <>
           Already have an account?{" "}
-          <Link href={loginHref} className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href={loginHref} className="font-extrabold text-foreground underline decoration-2 underline-offset-3">
             Sign in
           </Link>
         </>

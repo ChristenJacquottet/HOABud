@@ -118,6 +118,24 @@ async function writeChunks(admin: SupabaseAdminClient, job: ClaimedJob, buffer: 
     if (error) throw new Error(`Could not save chunks: ${error.message}`);
   }
 
+  // Persist extracted text-layer bounding boxes for instant citation highlighting.
+  if (parsed.pageLayouts.length) {
+    const layoutRows = parsed.pageLayouts.map((layout) => ({
+      document_id: job.document_id,
+      page_number: layout.pageNumber,
+      org_id: job.org_id,
+      property_id: job.property_id,
+      source: layout.source,
+      lines: layout.lines as never
+    }));
+    const { error: layoutError } = await admin
+      .from("document_pages")
+      .upsert(layoutRows, { onConflict: "document_id,page_number" });
+    if (layoutError) {
+      console.error("[ingestion] could not save page layouts", layoutError);
+    }
+  }
+
   return {
     chunkCount: chunks.length,
     metadata: {

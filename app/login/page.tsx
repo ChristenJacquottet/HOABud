@@ -22,10 +22,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     <AuthShell
       title="Sign in to HOA Bud"
       description="Welcome back. Pick up where you left off with your communities."
+      quote={["“Where does it say that?”", "I'll show you the page."]}
       footer={
         <>
           Don&apos;t have an account?{" "}
-          <Link href={signupHref} className="font-medium text-foreground underline-offset-4 hover:underline">
+          <Link href={signupHref} className="font-extrabold text-foreground underline decoration-2 underline-offset-3">
             Create one
           </Link>
         </>

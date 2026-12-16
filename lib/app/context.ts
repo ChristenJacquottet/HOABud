@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 import { isManagerRole, type OrgRole } from "@/lib/auth/access";
+import { getUserAvatarUrl, getUserDisplayName } from "@/lib/auth/user-display";
 import { ensureUserProfile } from "@/lib/profiles";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -17,10 +18,13 @@ export type ConversationSummary = { id: string; title: string; updatedAt: string
 
 export type AppContext = {
   user: User;
+  displayName: string | null;
+  avatarUrl: string | null;
   workspaces: Workspace[];
   workspace: Workspace;
   communities: Community[];
   community: Community | null;
+  documentCount: number;
   conversations: ConversationSummary[];
   canManage: boolean;
 };
@@ -75,22 +79,32 @@ export const getAppContext = cache(async (): Promise<AppContext> => {
   const community =
     communities.find((c) => c.id === cookieStore.get(COMMUNITY_COOKIE)?.value) ?? communities[0] ?? null;
 
-  const { data: conversationRows } = community
-    ? await supabase
-        .from("conversations")
-        .select("id, title, updated_at")
-        .eq("property_id", community.id)
-        .eq("user_id", user.id)
-        .order("updated_at", { ascending: false })
-        .limit(50)
-    : { data: [] };
+  const [{ data: conversationRows }, { count: documentCount }] = community
+    ? await Promise.all([
+        supabase
+          .from("conversations")
+          .select("id, title, updated_at")
+          .eq("property_id", community.id)
+          .eq("user_id", user.id)
+          .order("updated_at", { ascending: false })
+          .limit(50),
+        supabase
+          .from("documents")
+          .select("id", { count: "exact", head: true })
+          .eq("property_id", community.id)
+          .neq("status", "uploading")
+      ])
+    : [{ data: [] }, { count: 0 }];
 
   return {
     user,
+    displayName: getUserDisplayName(user),
+    avatarUrl: getUserAvatarUrl(user),
     workspaces,
     workspace,
     communities,
     community,
+    documentCount: documentCount ?? 0,
     conversations: (conversationRows ?? []).map((row) => ({
       id: row.id,
       title: row.title,

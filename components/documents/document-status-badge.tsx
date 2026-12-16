@@ -1,37 +1,25 @@
 "use client";
 
-import { CheckCircle2, CircleAlert, Clock, Loader2, RotateCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { DocumentState } from "./types";
 
+/** Bold Buddy status badges: green Ready, yellow in-progress, solid ink Failed (no red). */
 export function DocumentStatusBadge({ state }: { state: DocumentState }) {
   switch (state.kind) {
     case "ready":
       return (
-        <Badge variant="outline" className="gap-1 text-foreground">
-          <CheckCircle2 className="text-primary" aria-hidden="true" />
+        <Badge variant="default">
+          <span className="size-[7px] rounded-full bg-[#152232]" aria-hidden="true" />
           {state.label}
         </Badge>
       );
     case "indexing":
-      return (
-        <Badge variant="secondary" className="gap-1">
-          <Loader2 className="animate-spin" aria-hidden="true" />
-          {state.label}
-        </Badge>
-      );
     case "queued":
-      return (
-        <Badge variant="secondary" className="gap-1">
-          <Clock aria-hidden="true" />
-          {state.label}
-        </Badge>
-      );
     case "retrying":
       return (
-        <Badge variant="secondary" className="gap-1">
-          <RotateCw aria-hidden="true" />
+        <Badge variant="secondary">
+          <span className="size-[7px] rounded-full bg-[#152232]" aria-hidden="true" />
           {state.label}
         </Badge>
       );
@@ -41,11 +29,11 @@ export function DocumentStatusBadge({ state }: { state: DocumentState }) {
           <TooltipTrigger asChild>
             <button
               type="button"
-              className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="rounded-[6px] outline-none focus-visible:outline-[3px] focus-visible:outline-ring"
               aria-label={`Failed: ${state.error}`}
             >
-              <Badge variant="outline" className="gap-1 border-destructive/30 bg-destructive/10 text-destructive">
-                <CircleAlert aria-hidden="true" />
+              <Badge variant="destructive">
+                <span className="size-[7px] rounded-full bg-destructive-foreground" aria-hidden="true" />
                 {state.label}
               </Badge>
             </button>

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building2, CircleAlert } from "lucide-react";
 import { signOutToInvitation } from "@/app/invite/actions";
 import { AuthBrand } from "@/components/auth/auth-shell";
 import { FormAlert } from "@/components/auth/form-alert";
 import { AcceptInvitationButton } from "@/components/auth/welcome-forms";
+import { Bud } from "@/components/bud";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { getAuthedContext, getOrgRole } from "@/lib/auth/access";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
@@ -66,12 +66,12 @@ async function loadInvitation(id: string): Promise<PublicInvitation | null> {
 
 function InviteFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-svh flex-col bg-muted/40 text-foreground">
-      <header className="flex h-14 shrink-0 items-center border-b bg-background px-4 sm:px-6">
-        <AuthBrand />
+    <div className="flex min-h-svh flex-col bg-secondary text-foreground">
+      <header className="flex min-h-[64px] shrink-0 items-center border-b-[4px] border-border bg-background px-4 sm:min-h-[72px] sm:px-6">
+        <AuthBrand height={40} />
       </header>
-      <main className="flex flex-1 items-start justify-center px-4 py-12 sm:items-center sm:py-16">
-        <div className="w-full max-w-md">{children}</div>
+      <main className="flex flex-1 items-start justify-center px-4 py-10 sm:items-center sm:py-16">
+        <div className="w-full max-w-[560px]">{children}</div>
       </main>
     </div>
   );
@@ -85,22 +85,24 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   if (!invitation) {
     return (
       <InviteFrame>
-        <Card>
-          <CardHeader className="items-center text-center">
-            <span className="mx-auto mb-2 flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <CircleAlert className="size-5" aria-hidden="true" />
-            </span>
-            <CardTitle>This invitation isn&apos;t available</CardTitle>
-            <CardDescription>
-              It may have expired, been revoked, or already been accepted. Ask the person who invited you to send a
-              new one.
-            </CardDescription>
-          </CardHeader>
-          <CardFooter className="justify-center border-t py-4">
-            <Button asChild variant="outline">
-              <Link href={context ? "/chat" : "/login"}>{context ? "Go to HOA Bud" : "Sign in"}</Link>
-            </Button>
-          </CardFooter>
+        <Card className="p-0 shadow-[6px_6px_0_var(--bb-shadow-color)]">
+          <CardContent className="flex flex-col items-center gap-4 px-6 py-9 text-center sm:px-8">
+            <div className="w-32">
+              <Bud mood="notfound" sticker className="w-full" />
+            </div>
+            <h1 className="text-balance text-[clamp(1.85rem,4.6vw,2.6rem)] leading-none font-black tracking-[-0.035em]">
+              This invitation isn&apos;t available
+            </h1>
+            <p className="max-w-[44ch] text-[16px] text-muted-foreground">
+              It may have expired, been revoked, or already been accepted. Ask the person who invited you to send a new
+              one.
+            </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-3">
+              <Button asChild variant="outline">
+                <Link href={context ? "/dashboard" : "/login"}>{context ? "Go to HOA Bud" : "Sign in"}</Link>
+              </Button>
+            </div>
+          </CardContent>
         </Card>
       </InviteFrame>
     );
@@ -114,56 +116,60 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
   let body: React.ReactNode;
   if (!context) {
     body = (
-      <div className="flex flex-col gap-2">
-        <Button asChild size="lg" className="w-full">
-          <Link href={`/signup?next=${encodeURIComponent(invitePath)}`}>Create an account</Link>
-        </Button>
-        <Button asChild size="lg" variant="outline" className="w-full">
-          <Link href={`/login?next=${encodeURIComponent(invitePath)}`}>I already have an account</Link>
-        </Button>
-        <p className="pt-1 text-center text-xs text-muted-foreground">
-          Use the email address this invitation was sent to.
-        </p>
+      <div className="flex w-full flex-col items-center gap-3">
+        <div className="flex w-full flex-wrap justify-center gap-3">
+          <Button asChild size="lg" className="flex-1 sm:flex-none">
+            <Link href={`/signup?next=${encodeURIComponent(invitePath)}`}>Create an account</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline" className="flex-1 sm:flex-none">
+            <Link href={`/login?next=${encodeURIComponent(invitePath)}`}>I already have an account</Link>
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">Use the email address this invitation was sent to.</p>
       </div>
     );
   } else if (!emailMatches) {
     body = (
-      <div className="flex flex-col gap-3">
+      <div className="flex w-full flex-col gap-3 text-left">
         <FormAlert variant="info">
-          You&apos;re signed in as <span className="font-medium text-foreground">{context.user.email}</span>, but this
-          invitation was sent to a different address. Sign in with the invited email to accept it.
+          You&apos;re signed in as <span className="font-extrabold">{context.user.email}</span>, but this invitation was
+          sent to a different address. Sign in with the invited email to accept it.
         </FormAlert>
-        <form action={signOutToInvitation.bind(null, invitation.id)}>
-          <Button type="submit" size="lg" className="w-full">
-            Sign out and switch account
+        <div className="flex flex-wrap justify-center gap-3 pt-1">
+          <form action={signOutToInvitation.bind(null, invitation.id)}>
+            <Button type="submit" size="lg">
+              Sign out and switch account
+            </Button>
+          </form>
+          <Button asChild variant="outline" size="lg">
+            <Link href="/dashboard">Continue as {context.user.email}</Link>
           </Button>
-        </form>
-        <Button asChild variant="ghost" className="w-full text-muted-foreground">
-          <Link href="/chat">Continue as {context.user.email}</Link>
-        </Button>
+        </div>
       </div>
     );
   } else if (alreadyMember) {
     body = (
-      <div className="flex flex-col gap-3">
-        <FormAlert variant="success">You&apos;re already a member of this workspace.</FormAlert>
-        <Button asChild size="lg" className="w-full">
-          <Link href="/chat">Open HOA Bud</Link>
+      <div className="flex w-full flex-col items-center gap-3">
+        <FormAlert variant="success" className="w-full text-left">
+          You&apos;re already a member of this workspace.
+        </FormAlert>
+        <Button asChild size="lg">
+          <Link href="/dashboard">Open HOA Bud</Link>
         </Button>
       </div>
     );
   } else if (!context.user.email_confirmed_at) {
     body = (
-      <FormAlert variant="info">
+      <FormAlert variant="info" className="w-full text-left">
         Confirm your email address first. Open the confirmation link we sent you, then come back to this page.
       </FormAlert>
     );
   } else {
     body = (
-      <div className="flex flex-col gap-2">
-        <AcceptInvitationButton invitationId={invitation.id} size="lg" className="w-full" label="Accept invitation" />
-        <Button asChild variant="ghost" className="w-full text-muted-foreground">
-          <Link href="/chat">Not now</Link>
+      <div className="flex flex-wrap justify-center gap-3">
+        <AcceptInvitationButton invitationId={invitation.id} size="lg" label="Accept invitation" />
+        <Button asChild variant="outline" size="lg">
+          <Link href="/dashboard">Not now</Link>
         </Button>
       </div>
     );
@@ -171,25 +177,24 @@ export default async function InvitePage({ params }: { params: Promise<{ id: str
 
   return (
     <InviteFrame>
-      <Card>
-        <CardHeader className="items-center gap-2 text-center">
-          <span className="mx-auto mb-1 flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Building2 className="size-5" aria-hidden="true" />
-          </span>
-          <CardDescription>You&apos;re invited to join</CardDescription>
-          <CardTitle className="text-lg">{invitation.workspaceName}</CardTitle>
-          <div className="mx-auto flex flex-wrap items-center justify-center gap-2 pt-1">
-            <Badge variant="secondary" className="capitalize">
+      <Card className="p-0 shadow-[6px_6px_0_var(--bb-shadow-color)]">
+        <CardContent className="flex flex-col items-center gap-3.5 px-6 py-9 text-center sm:px-8">
+          <div className="mb-1 w-32">
+            <Bud mood="wave" sticker className="w-full" />
+          </div>
+          <p className="text-[13px] font-extrabold tracking-[0.06em] uppercase">You&apos;re invited to join</p>
+          <h1 className="text-balance text-[clamp(1.85rem,4.6vw,2.6rem)] leading-none font-black tracking-[-0.035em]">
+            {invitation.workspaceName}
+          </h1>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Badge className="capitalize">
+              <span className="size-1.5 rounded-full bg-[#152232]" aria-hidden="true" />
               {invitation.role}
             </Badge>
-            <span className="text-xs text-muted-foreground">
-              Sent to {maskEmail(invitation.email)}
-            </span>
+            <span>Sent to {maskEmail(invitation.email)}</span>
           </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-5">
-          <p className="text-center text-sm text-muted-foreground">{ROLE_COPY[invitation.role]}</p>
-          {body}
+          <p className="max-w-[44ch] text-[16px]">{ROLE_COPY[invitation.role]}</p>
+          <div className="mt-2 w-full">{body}</div>
         </CardContent>
       </Card>
     </InviteFrame>

@@ -40,7 +40,7 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="not-legal-advice" title="3. Informational only, not legal advice">
+      <LegalSection id="not-legal-advice" title="3. Informational only, not legal advice" isKey>
         <div className="legal-callout">
           <p className="!mt-0">
             <strong>HOA Bud is not a law firm and does not provide legal advice.</strong> Answers are generated

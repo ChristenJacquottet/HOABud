@@ -1,26 +1,49 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { FileText, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import type { UIMessage } from "ai";
-import { AssistantRuntimeProvider } from "@assistant-ui/react";
+import { AssistantRuntimeProvider, WebSpeechDictationAdapter } from "@assistant-ui/react";
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/ai-sdk";
+import { PageHeader } from "@/components/app/page-header";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
 import { useConversations } from "@/components/app/conversations-store";
+import { Bud } from "@/components/bud";
 import { DocumentPanelLayout } from "@/components/chat/document-panel";
 import { takePendingQuestion } from "@/components/chat/pending-question";
 import { conversationTitle } from "@/lib/chat/messages";
+import { cn } from "@/lib/utils";
+
+export type PropertyChatContextValue = {
+  propertyId: string;
+  propertyName: string;
+  conversationId: string;
+};
+
+const PropertyChatContext = createContext<PropertyChatContextValue | null>(null);
+
+/** Exposes active community + conversation metadata to chat message actions. */
+export function usePropertyChatContext() {
+  return useContext(PropertyChatContext);
+}
 
 type PropertyChatProps = {
   propertyId: string;
   propertyName: string;
+  headerTitle: string;
+  headerSubtitle?: string;
   /** Existing conversation id, or a fresh UUID for a new chat. */
   conversationId: string;
   initialMessages: UIMessage[];
   readyDocuments: number;
   canManage: boolean;
 };
+
+const subscribeNoop = () => () => {};
+const getDictationSupported = () =>
+  typeof window !== "undefined" && WebSpeechDictationAdapter.isSupported();
+const getServerDictationSupported = () => false;
 
 const SUGGESTIONS = [
   "Can residents park trailers or boats in driveways?",
@@ -41,40 +64,40 @@ function Welcome({
   onPick: (question: string) => void;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 px-2">
-      <div>
-        <p className="text-2xl font-medium tracking-tight">Ask about {propertyName}</p>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Answers come only from this community&apos;s documents, with a citation you can open at the exact page.
-        </p>
+    <div className="mb-6 flex flex-col items-center gap-3 px-2 py-6 text-center sm:py-10">
+      <div className="mb-2 w-24 sm:w-32">
+        <Bud mood="wave" sticker className="w-full" />
       </div>
+      <h2 className="text-balance text-[clamp(1.75rem,3.4vw,2.6rem)] leading-none font-black tracking-[-0.035em]">
+        Ask about {propertyName}
+      </h2>
+      <p className="max-w-[46ch] text-[15px] text-foreground/85 sm:text-base">
+        Answers come only from this community&apos;s documents, with a citation you can open at the exact page.
+      </p>
       {readyDocuments === 0 ? (
-        <div className="flex items-start gap-3 rounded-lg border border-dashed p-4 text-sm">
-          <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          <div>
-            <p className="font-medium">No documents indexed yet</p>
-            <p className="mt-0.5 text-muted-foreground">
-              {canManage ? (
-                <>
-                  <Link href="/documents" className="font-medium text-foreground underline underline-offset-4">
-                    Upload the CC&amp;Rs, bylaws and rules
-                  </Link>{" "}
-                  so there is something to answer from.
-                </>
-              ) : (
-                "Ask a workspace admin to upload this community's governing documents."
-              )}
-            </p>
-          </div>
+        <div className="mt-3 flex max-w-md flex-col gap-1 rounded-lg border-[3px] border-dashed border-border bg-card px-5 py-4 text-sm">
+          <b className="font-extrabold">No documents indexed yet</b>
+          <span>
+            {canManage ? (
+              <>
+                <Link href="/documents" className="font-extrabold underline decoration-2 underline-offset-3">
+                  Upload the CC&amp;Rs, bylaws and rules
+                </Link>{" "}
+                so there is something to answer from.
+              </>
+            ) : (
+              "Ask a workspace admin to upload this community's governing documents."
+            )}
+          </span>
         </div>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="mt-3 grid w-full max-w-[620px] grid-cols-1 gap-3 sm:grid-cols-2">
           {SUGGESTIONS.map((question) => (
             <button
               key={question}
               type="button"
               onClick={() => onPick(question)}
-              className="rounded-lg border px-3.5 py-3 text-left text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-16 cursor-pointer rounded-lg border-[3px] border-border bg-card px-4 py-2.5 text-left text-[15px] font-extrabold text-card-foreground bb-shadow bb-press hover:bg-[var(--bb-yellow)] hover:text-[#152232]"
             >
               {question}
             </button>
@@ -86,11 +109,11 @@ function Welcome({
 }
 
 /** The only tool is document search; show it in manager terms, not "1 tool call". */
-function SearchStep() {
+function SearchStep({ propertyName }: { propertyName: string }) {
   return (
-    <p className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-      <Search className="size-3.5" aria-hidden="true" />
-      Searched this community&apos;s documents
+    <p className="mb-2 flex items-center gap-2 text-sm font-bold text-foreground">
+      <Search className="size-4 shrink-0" aria-hidden="true" />
+      Searched {propertyName}&apos;s documents
     </p>
   );
 }
@@ -98,12 +121,36 @@ function SearchStep() {
 export function PropertyChat({
   propertyId,
   propertyName,
+  headerTitle,
+  headerSubtitle,
   conversationId,
   initialMessages,
   readyDocuments,
   canManage
 }: PropertyChatProps) {
   const { upsert } = useConversations();
+  const [largeText, setLargeText] = useState(false);
+
+  // Detect browser Web Speech API after hydration so SSR never throws or mismatches.
+  const canDictate = useSyncExternalStore(
+    subscribeNoop,
+    getDictationSupported,
+    getServerDictationSupported
+  );
+
+  const adapters = useMemo(
+    () =>
+      canDictate
+        ? {
+            dictation: new WebSpeechDictationAdapter({
+              language: "en-US",
+              continuous: true,
+              interimResults: true
+            })
+          }
+        : undefined,
+    [canDictate]
+  );
 
   const transport = useMemo(
     () =>
@@ -113,7 +160,6 @@ export function PropertyChat({
         prepareSendMessagesRequest: ({ messages }) => {
           const message = messages[messages.length - 1];
           if (messages.length === 1 && message?.role === "user") {
-            // First question of a new chat: show it in the sidebar right away.
             const text = message.parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join(" ");
             upsert({ id: conversationId, title: conversationTitle(text), updatedAt: new Date().toISOString() });
           }
@@ -127,16 +173,16 @@ export function PropertyChat({
     id: conversationId,
     messages: initialMessages,
     transport,
+    adapters,
     onFinish: () => {
       const path = `/chat/${conversationId}`;
       if (window.location.pathname !== path) {
-        // Give the new chat its own URL without remounting the conversation.
         window.history.replaceState(null, "", path);
       }
     }
   });
 
-  // Pre-fill a question the visitor typed on the landing page (new chats only).
+  // Pre-fill a question the visitor typed on Home or Landing (new chats only).
   useEffect(() => {
     if (initialMessages.length) return;
     const pending = takePendingQuestion();
@@ -153,18 +199,40 @@ export function PropertyChat({
           onPick={(question) => runtime.thread.append(question)}
         />
       ),
-      ToolGroup: SearchStep
+      ToolGroup: () => <SearchStep propertyName={propertyName} />
     }),
     [propertyName, readyDocuments, canManage, runtime]
   );
 
+  const chatContext = useMemo(
+    () => ({ propertyId, propertyName, conversationId }),
+    [propertyId, propertyName, conversationId]
+  );
+
   return (
     <AssistantRuntimeProvider runtime={runtime}>
-      <DocumentPanelLayout>
-        <div className="min-h-0 flex-1">
-          <Thread components={components} autoFocus />
-        </div>
-      </DocumentPanelLayout>
+      <PropertyChatContext.Provider value={chatContext}>
+        <DocumentPanelLayout>
+          <PageHeader title={headerTitle} subtitle={headerSubtitle}>
+            <button
+              type="button"
+              aria-pressed={largeText}
+              onClick={() => setLargeText((value) => !value)}
+              className={cn(
+                "inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border-[3px] border-border px-3 text-sm font-extrabold bb-shadow-sm bb-press-sm",
+                largeText
+                  ? "bg-[var(--bb-yellow)] text-[#152232]"
+                  : "bg-card text-card-foreground hover:bg-muted"
+              )}
+            >
+              Aa<span className="hidden sm:inline"> Larger text</span>
+            </button>
+          </PageHeader>
+          <div className={cn("min-h-0 flex-1", largeText && "text-[19px] [&_.aui-md-p]:text-[19px] [&_.aui-md-li]:text-[19px]")}>
+            <Thread components={components} autoFocus />
+          </div>
+        </DocumentPanelLayout>
+      </PropertyChatContext.Provider>
     </AssistantRuntimeProvider>
   );
 }

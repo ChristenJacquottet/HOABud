@@ -10,9 +10,13 @@ export default defineConfig([
     "node_modules/**",
     "next-env.d.ts",
     "lib/supabase/database.types.ts",
-    // Vendored shadcn / assistant-ui registry components.
+    // Vendored shadcn / assistant-ui registry components & pdf.js worker.
     "components/ui/**",
     "components/assistant-ui/**",
-    "hooks/**"
+    "hooks/**",
+    "public/pdf.worker.min.mjs",
+    "public/pdfjs-wasm/**",
+    // Untracked design reference mockups.
+    "brainstorm/**"
   ])
 ]);

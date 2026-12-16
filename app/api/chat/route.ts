@@ -14,6 +14,7 @@ import { z } from "zod";
 import { getAuthedContext, getPropertyAccess } from "@/lib/auth/access";
 import { checkCanAsk } from "@/lib/billing/entitlements";
 import { conversationTitle, messageText, rowsToUIMessages } from "@/lib/chat/messages";
+import { DOCUMENT_TYPE_META } from "@/lib/documents/doc-types";
 import { env } from "@/lib/env";
 import { buildSystemPrompt, SEARCH_TOOL_DESCRIPTION } from "@/lib/rag/prompt";
 import {
@@ -168,6 +169,9 @@ export async function POST(request: Request) {
             results: chunks.map((chunk, index) => ({
               label: found[index].label,
               document: chunk.document_name,
+              docType: chunk.doc_type ? DOCUMENT_TYPE_META[chunk.doc_type].label : null,
+              effectiveDate: chunk.effective_date,
+              pdfPage: found[index].pageStart,
               pages: found[index].pageStart
                 ? [found[index].pageStart, found[index].pageEnd ?? found[index].pageStart]
                 : null,

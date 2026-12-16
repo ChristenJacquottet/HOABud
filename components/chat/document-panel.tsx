@@ -1,74 +1,159 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { ExternalLink, FileText, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { PdfViewer } from "@/components/documents/pdf-viewer";
 
-// "Chat with your PDF": citations open the source PDF at the cited page in a
-// panel beside the conversation (pattern from React Bits Pro App UI ai-chat-2).
+export type OpenDocumentRequest = {
+  href: string;
+  title: string;
+  documentId?: string;
+  page?: number;
+  chunkIndex?: number | null;
+  quote?: string | null;
+  trigger?: HTMLElement | null;
+};
 
-type OpenDocument = { href: string; title: string };
+type ResolvedDocument = {
+  href: string;
+  documentId: string;
+  title: string;
+  page: number;
+  chunkIndex: number | null;
+  quote: string | null;
+};
 
-const Context = createContext<((doc: OpenDocument) => void) | null>(null);
+type DocumentPanelContextValue = {
+  openDocument: (doc: OpenDocumentRequest) => void;
+  activeDocument: ResolvedDocument | null;
+};
+
+const Context = createContext<DocumentPanelContextValue | null>(null);
+
+/** Parse `/api/documents/<uuid>/view?chunk=4#page=14` into structured fields. */
+export function parseCitationHref(href: string): {
+  documentId: string | null;
+  page: number;
+  chunkIndex: number | null;
+} {
+  const match = href.match(/^\/api\/documents\/([^/?#]+)\/view(?:\?([^#]*))?(?:#(.*))?$/);
+  if (!match) return { documentId: null, page: 1, chunkIndex: null };
+
+  const documentId = match[1];
+  const search = new URLSearchParams(match[2] ?? "");
+  const rawChunk = search.get("chunk");
+  const chunkIndex = rawChunk !== null && /^\d+$/.test(rawChunk) ? Number(rawChunk) : null;
+
+  const hash = match[3] ?? "";
+  const pageMatch = hash.match(/(?:^|&)page=(\d+)/);
+  const page = pageMatch ? Math.max(1, Number(pageMatch[1])) : 1;
+
+  return { documentId, page, chunkIndex };
+}
 
 /** Returns a function that opens a document in the side panel, or null outside a chat. */
 export function useOpenDocument() {
-  return useContext(Context);
+  return useContext(Context)?.openDocument ?? null;
 }
 
-/** Adds PDF viewer hints: hide the thumbnail strip and fit the page width. */
-function viewerSrc(href: string) {
-  const [path, fragment = ""] = href.split("#");
-  const params = [fragment, "navpanes=0", "view=FitH"].filter(Boolean).join("&");
-  return `${path}#${params}`;
+/** Returns the currently open document (if any) so source buttons can reflect pressed state. */
+export function useActiveDocument() {
+  return useContext(Context)?.activeDocument ?? null;
 }
 
-function Viewer({ doc, onClose }: { doc: OpenDocument; onClose: () => void }) {
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-        <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <p className="min-w-0 flex-1 truncate text-sm font-medium">{doc.title}</p>
-        <Button asChild variant="ghost" size="icon" className="size-8" aria-label="Open in new tab">
-          <a href={doc.href} target="_blank" rel="noopener">
-            <ExternalLink className="size-4" />
-          </a>
-        </Button>
-        <Button variant="ghost" size="icon" className="size-8" onClick={onClose} aria-label="Close document">
-          <X className="size-4" />
-        </Button>
-      </div>
-      {/* The view route checks membership, then redirects to a short-lived signed URL; #page=N opens the cited page. */}
-      <iframe key={doc.href} src={viewerSrc(doc.href)} title={doc.title} className="min-h-0 w-full flex-1 bg-muted" />
-    </div>
-  );
+function useIsNarrowViewer() {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1179px)");
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return narrow;
 }
 
 export function DocumentPanelLayout({ children }: { children: ReactNode }) {
-  const [doc, setDoc] = useState<OpenDocument | null>(null);
-  const isMobile = useIsMobile();
+  const [doc, setDoc] = useState<ResolvedDocument | null>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const isNarrow = useIsNarrowViewer();
+
+  const openDocument = useCallback((req: OpenDocumentRequest) => {
+    const parsed = parseCitationHref(req.href);
+    const documentId = req.documentId ?? parsed.documentId;
+    if (!documentId) return;
+
+    lastTriggerRef.current = req.trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    const nextDoc: ResolvedDocument = {
+      href: req.href,
+      documentId,
+      title: req.title,
+      page: req.page ?? parsed.page,
+      chunkIndex: req.chunkIndex !== undefined ? req.chunkIndex : parsed.chunkIndex,
+      quote: req.quote ?? null
+    };
+    setDoc((prev) =>
+      prev &&
+      prev.href === nextDoc.href &&
+      prev.documentId === nextDoc.documentId &&
+      prev.title === nextDoc.title &&
+      prev.page === nextDoc.page &&
+      prev.chunkIndex === nextDoc.chunkIndex &&
+      prev.quote === nextDoc.quote
+        ? prev
+        : nextDoc
+    );
+  }, []);
+
+  const closeDocument = useCallback(() => {
+    setDoc(null);
+    const trigger = lastTriggerRef.current;
+    lastTriggerRef.current = null;
+    if (trigger && document.contains(trigger)) {
+      window.requestAnimationFrame(() => trigger.focus());
+    }
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({ openDocument, activeDocument: doc }),
+    [openDocument, doc]
+  );
 
   return (
-    <Context.Provider value={setDoc}>
-      <div className="flex min-h-0 flex-1">
-        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
-        {doc && !isMobile ? (
-          <aside className="hidden w-[46%] max-w-[760px] shrink-0 border-l md:block" aria-label="Source document">
-            <Viewer doc={doc} onClose={() => setDoc(null)} />
+    <Context.Provider value={contextValue}>
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
+        {doc && !isNarrow ? (
+          <aside
+            className="w-[46%] max-w-[740px] shrink-0 border-l-[4px] border-border"
+            aria-label="Source document"
+          >
+            <PdfViewer
+              documentId={doc.documentId}
+              title={doc.title}
+              initialPage={doc.page}
+              chunkIndex={doc.chunkIndex}
+              quote={doc.quote}
+              isMobile={false}
+              onClose={closeDocument}
+            />
           </aside>
         ) : null}
       </div>
-      {isMobile ? (
-        <Sheet open={Boolean(doc)} onOpenChange={(open) => !open && setDoc(null)}>
-          <SheetContent side="bottom" className="gap-0 p-0 data-[side=bottom]:h-[85svh] [&>button]:hidden">
-            <SheetHeader className="sr-only">
-              <SheetTitle>{doc?.title ?? "Document"}</SheetTitle>
-            </SheetHeader>
-            {doc ? <Viewer doc={doc} onClose={() => setDoc(null)} /> : null}
-          </SheetContent>
-        </Sheet>
+
+      {/* Narrow/mobile: full-screen overlay with "Back to answer" returning focus to the citation */}
+      {doc && isNarrow ? (
+        <div className="fixed inset-0 z-50 bg-secondary" role="dialog" aria-modal="true" aria-label={doc.title}>
+          <PdfViewer
+            documentId={doc.documentId}
+            title={doc.title}
+            initialPage={doc.page}
+            chunkIndex={doc.chunkIndex}
+            quote={doc.quote}
+            isMobile
+            mobileBackLabel="Back to answer"
+            onClose={closeDocument}
+          />
+        </div>
       ) : null}
     </Context.Provider>
   );

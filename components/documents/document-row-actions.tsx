@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Loader2, MoreHorizontal, RotateCw, Trash2 } from "lucide-react";
+import { Loader2, MoreHorizontal, RotateCw, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { deleteDocument, retryDocument } from "@/app/(app)/documents/actions";
 import {
@@ -25,11 +25,13 @@ import {
 export function DocumentRowActions({
   documentId,
   name,
-  canRetry
+  canRetry,
+  onEditDetails
 }: {
   documentId: string;
   name: string;
   canRetry: boolean;
+  onEditDetails?: () => void;
 }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isRetrying, startRetry] = useTransition();
@@ -60,11 +62,20 @@ export function DocumentRowActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" aria-label={`Actions for ${name}`} disabled={pending}>
-            {pending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <MoreHorizontal aria-hidden="true" />}
+          <Button variant="outline" size="icon-sm" aria-label={`Actions for ${name}`} disabled={pending}>
+            {pending ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <MoreHorizontal aria-hidden="true" />}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-40">
+        <DropdownMenuContent align="end" className="w-48">
+          {onEditDetails ? (
+            <>
+              <DropdownMenuItem onSelect={onEditDetails}>
+                <SlidersHorizontal aria-hidden="true" />
+                Edit details
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
           {canRetry ? (
             <>
               <DropdownMenuItem onSelect={retry}>
@@ -86,14 +97,14 @@ export function DocumentRowActions({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this document?</AlertDialogTitle>
             <AlertDialogDescription>
-              <span className="font-medium text-foreground">{name}</span> and its index will be removed. Answers
-              will no longer cite it. This cannot be undone.
+              <span className="font-extrabold text-foreground">{name}</span> and its index will be removed. Answers will
+              no longer cite it. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
             <Button variant="destructive" onClick={remove} disabled={isDeleting}>
-              {isDeleting ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+              {isDeleting ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
               {isDeleting ? "Deleting…" : "Delete"}
             </Button>
           </AlertDialogFooter>

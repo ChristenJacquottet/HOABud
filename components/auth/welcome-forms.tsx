@@ -2,10 +2,15 @@
 
 import { useActionState, useTransition } from "react";
 import Link from "next/link";
-import { Building2, Loader2, Mail } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { acceptInvitation } from "@/app/invite/actions";
-import { createCommunity, createWorkspace } from "@/app/welcome/actions";
+import {
+  createCommunity,
+  createDemoCommunity,
+  createDemoWorkspace,
+  createWorkspace
+} from "@/app/welcome/actions";
 import { FormAlert } from "@/components/auth/form-alert";
 import { SubmitButton } from "@/components/auth/submit-button";
 import { Badge } from "@/components/ui/badge";
@@ -50,7 +55,7 @@ export function AcceptInvitationButton({
     >
       {pending ? (
         <>
-          <Loader2 className="animate-spin" aria-hidden="true" />
+          <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
           Joining…
         </>
       ) : (
@@ -62,31 +67,29 @@ export function AcceptInvitationButton({
 
 export function InvitationList({ invitations }: { invitations: PendingInvitation[] }) {
   return (
-    <Card>
+    <Card className="shadow-[6px_6px_0_var(--bb-shadow-color)]">
       <CardHeader>
-        <CardTitle>You&apos;ve been invited</CardTitle>
+        <CardTitle className="text-2xl">You&apos;ve been invited</CardTitle>
         <CardDescription>Join your team&apos;s workspace to see its communities and documents.</CardDescription>
       </CardHeader>
       <CardContent>
-        <ul className="flex flex-col divide-y rounded-lg border">
+        <ul className="flex flex-col gap-3">
           {invitations.map((invitation) => (
-            <li key={invitation.id} className="flex items-center gap-3 px-3 py-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                <Building2 className="size-4" aria-hidden="true" />
-              </span>
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-sm font-medium">{invitation.workspaceName}</span>
-                  <Badge variant="secondary" className="capitalize">
+            <li
+              key={invitation.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border-[3px] border-border bg-background px-3.5 py-3"
+            >
+              <div className="min-w-0 flex-1">
+                <b className="block truncate text-base font-extrabold">{invitation.workspaceName}</b>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <Badge className="capitalize">
+                    <span className="size-1.5 rounded-full bg-[#152232]" aria-hidden="true" />
                     {invitation.role}
                   </Badge>
-                </div>
-                {invitation.inviterEmail ? (
-                  <span className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-                    <Mail className="size-3 shrink-0" aria-hidden="true" />
+                  {invitation.inviterEmail ? (
                     <span className="truncate">Invited by {invitation.inviterEmail}</span>
-                  </span>
-                ) : null}
+                  ) : null}
+                </div>
               </div>
               <AcceptInvitationButton invitationId={invitation.id} />
             </li>
@@ -102,9 +105,11 @@ export function WorkspaceForm({ hasInvitations }: { hasInvitations: boolean }) {
   const error = state && !state.ok ? state.error : null;
 
   return (
-    <Card>
+    <Card className="shadow-[6px_6px_0_var(--bb-shadow-color)]">
       <CardHeader>
-        <CardTitle>{hasInvitations ? "Or create your own workspace" : "Create your workspace"}</CardTitle>
+        <CardTitle className="text-2xl">
+          {hasInvitations ? "Or create your own workspace" : "Create your workspace"}
+        </CardTitle>
         <CardDescription>
           A workspace is your management company. You can invite your team to it later.
         </CardDescription>
@@ -112,7 +117,7 @@ export function WorkspaceForm({ hasInvitations }: { hasInvitations: boolean }) {
       <CardContent>
         <form action={action} className="flex flex-col gap-4">
           {error ? <FormAlert>{error}</FormAlert> : null}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="workspace-name">Management company name</Label>
             <Input
               id="workspace-name"
@@ -125,14 +130,63 @@ export function WorkspaceForm({ hasInvitations }: { hasInvitations: boolean }) {
               autoFocus={!hasInvitations}
             />
           </div>
-          <SubmitButton
-            className="w-full"
-            variant={hasInvitations ? "outline" : "default"}
-            pending={pending}
-            pendingLabel="Creating workspace…"
-          >
-            Continue
-          </SubmitButton>
+          <div className="pt-1">
+            <SubmitButton
+              className="w-full sm:w-auto"
+              pending={pending}
+              pendingLabel="Creating workspace…"
+            >
+              Continue
+            </SubmitButton>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function SampleWorkspaceCard() {
+  const [state, action, pending] = useActionState(createDemoWorkspace, null);
+  const error = state && !state.ok ? state.error : null;
+
+  return (
+    <Card className="bg-[var(--bb-blue)] text-[#152232] shadow-[6px_6px_0_var(--bb-shadow-color)]">
+      <CardHeader>
+        <CardTitle className="text-2xl text-[#152232]">Just want to look around first?</CardTitle>
+        <CardDescription className="text-[#152232]/90">
+          Explore Magnolia Creek HOA—your own private sandbox pre-loaded with CC&amp;Rs, Bylaws, and a 2024 Amendment
+          ready for cited Q&amp;A and instant PDF highlights. Add your real community anytime.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form action={action} className="flex flex-col gap-3">
+          {error ? <FormAlert>{error}</FormAlert> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending}
+              aria-busy={pending}
+              className="w-full sm:w-auto"
+            >
+              {pending ? (
+                <>
+                  <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                  Setting up Magnolia Creek HOA…
+                </>
+              ) : (
+                <>
+                  <Sparkles aria-hidden="true" />
+                  Try a sample community
+                </>
+              )}
+            </Button>
+            {pending ? (
+              <span role="status" aria-live="polite" className="text-sm font-bold text-[#152232]">
+                Generating sample PDFs and indexing…
+              </span>
+            ) : null}
+          </div>
         </form>
       </CardContent>
     </Card>
@@ -141,22 +195,24 @@ export function WorkspaceForm({ hasInvitations }: { hasInvitations: boolean }) {
 
 export function CommunityForm({ orgId, workspaceName }: { orgId: string; workspaceName: string }) {
   const [state, action, pending] = useActionState(createCommunity, null);
-  const error = state && !state.ok ? state.error : null;
+  const [demoState, demoAction, demoPending] = useActionState(createDemoCommunity, null);
+  const error = (state && !state.ok ? state.error : null) ?? (demoState && !demoState.ok ? demoState.error : null);
+  const busy = pending || demoPending;
 
   return (
-    <Card>
+    <Card className="shadow-[6px_6px_0_var(--bb-shadow-color)]">
       <CardHeader>
-        <CardTitle>Add your first community</CardTitle>
+        <CardTitle className="text-2xl">Add your first community</CardTitle>
         <CardDescription>
-          Communities in <span className="font-medium text-foreground">{workspaceName}</span> each keep their own
+          Communities in <span className="font-extrabold text-foreground">{workspaceName}</span> each keep their own
           documents and chats.
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="flex flex-col gap-4">
         <form action={action} className="flex flex-col gap-4">
           <input type="hidden" name="orgId" value={orgId} />
           {error ? <FormAlert>{error}</FormAlert> : null}
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="community-name">Community name</Label>
             <Input
               id="community-name"
@@ -168,9 +224,9 @@ export function CommunityForm({ orgId, workspaceName }: { orgId: string; workspa
               autoFocus
             />
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="community-location">
-              Location <span className="font-normal text-muted-foreground">(optional)</span>
+              Location <span className="font-medium text-muted-foreground">(optional)</span>
             </Label>
             <Input
               id="community-location"
@@ -180,14 +236,47 @@ export function CommunityForm({ orgId, workspaceName }: { orgId: string; workspa
               maxLength={160}
             />
           </div>
-          <div className="flex flex-col gap-2 pt-1">
-            <SubmitButton className="w-full" pending={pending} pendingLabel="Adding community…">
+          <div className="flex flex-wrap gap-3 pt-1">
+            <SubmitButton
+              className="flex-1 sm:flex-none"
+              pending={pending}
+              disabled={busy}
+              pendingLabel="Adding community…"
+            >
               Continue to documents
             </SubmitButton>
-            <Button asChild variant="ghost" className="w-full text-muted-foreground">
-              <Link href="/chat">Skip for now</Link>
+            <Button asChild variant="outline" className="flex-1 sm:flex-none">
+              <Link href="/dashboard">Skip for now</Link>
             </Button>
           </div>
+        </form>
+
+        <form
+          action={demoAction}
+          className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--bb-line)] pt-3"
+        >
+          <input type="hidden" name="orgId" value={orgId} />
+          <span className="text-sm text-muted-foreground">Want to see Bud with governing docs already indexed?</span>
+          <Button
+            type="submit"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            aria-busy={demoPending}
+            className="underline decoration-2 underline-offset-4"
+          >
+            {demoPending ? (
+              <>
+                <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+                Setting up Magnolia Creek HOA…
+              </>
+            ) : (
+              <>
+                <Sparkles aria-hidden="true" />
+                Or load a sample community
+              </>
+            )}
+          </Button>
         </form>
       </CardContent>
     </Card>
