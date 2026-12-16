@@ -183,6 +183,9 @@ export function PublicFooter() {
         <Link href="/privacy" className="font-bold underline-offset-4 hover:underline">
           Privacy
         </Link>
+        <Link href="/data-deletion" className="font-bold underline-offset-4 hover:underline">
+          Data Deletion
+        </Link>
         <Link href="/login" className="font-bold underline-offset-4 hover:underline">
           Sign in
         </Link>

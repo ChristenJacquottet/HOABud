@@ -109,6 +109,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"data_deletion_requests": {
+                  Row: {
+                    "auth_user_id": string | null,"created_at": string,"details": string | null,"email": string,"id": string,"reference_code": string,"scope": string,"status": string,"updated_at": string,"workspace_name": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "auth_user_id"?: string | null,"created_at"?: string,"details"?: string | null,"email": string,"id"?: string,"reference_code": string,"scope": string,"status"?: string,"updated_at"?: string,"workspace_name"?: string | null
+                  }
+                  Update: {
+                    "auth_user_id"?: string | null,"created_at"?: string,"details"?: string | null,"email": string,"id"?: string,"reference_code": string,"scope": string,"status"?: string,"updated_at"?: string,"workspace_name"?: string | null
+                  }
+                  Relationships: [
+
+                  ]
                 },"document_chunks": {
                   Row: {
                     "chunk_index": number,"content": string,"created_at": string,"document_id": string,"embedding": string,"id": string,"metadata": NonNullable<Json>,"org_id": string,"page_end": number | null,"page_start": number | null,"property_id": string,"token_count": number

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PublicFooter, PublicHeader } from "@/components/landing/bold-landing";
 import { cn } from "@/lib/utils";
 
-export const LEGAL_LAST_UPDATED = "December 14, 2026";
+export const LEGAL_LAST_UPDATED = "December 16, 2026";
 export const LEGAL_CONTACT_EMAIL = "hello@hoabud.com";
 
 /** Shared shell for /terms and /privacy: Bold Buddy nav, yellow summary, numbered sections. */
