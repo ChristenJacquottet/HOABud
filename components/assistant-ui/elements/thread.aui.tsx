@@ -8,6 +8,8 @@ import {
 import { File, getFileHref } from "@/components/assistant-ui/elements/file";
 import { MessageSources } from "@/components/chat/message-sources";
 import { AnswerWorkflowActions } from "@/components/chat/answer-workflow-actions";
+import { CitationFeedback } from "@/components/chat/citation-feedback";
+import { PrintBriefingButton } from "@/components/chat/print-briefing";
 import { Bud, type BudMood } from "@/components/bud";
 import Link from "next/link";
 import { ThreadFollowupSuggestions } from "@/components/assistant-ui/elements/follow-up-suggestions.aui";
@@ -889,6 +891,8 @@ const AssistantActionBar: FC = () => {
         </Button>
       </ActionBarPrimitive.Reload>
       <AnswerWorkflowActions />
+      <PrintBriefingButton />
+      <CitationFeedback />
     </ActionBarPrimitive.Root>
   );
 };

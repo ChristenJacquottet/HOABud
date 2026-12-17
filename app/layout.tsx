@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Archivo, Courier_Prime } from "next/font/google";
+import { CookieBanner } from "@/components/analytics/cookie-banner";
+import { PostHogProvider } from "@/components/analytics/posthog-provider";
+import { TextSizeProvider } from "@/components/app/text-size-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -39,8 +42,13 @@ export default function RootLayout({
     >
       <body className="min-h-svh bg-background font-sans font-medium text-foreground antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
-          <TooltipProvider>{children}</TooltipProvider>
-          <Toaster closeButton />
+          <TextSizeProvider>
+            <PostHogProvider>
+              <TooltipProvider>{children}</TooltipProvider>
+              <CookieBanner />
+              <Toaster closeButton />
+            </PostHogProvider>
+          </TextSizeProvider>
         </ThemeProvider>
       </body>
     </html>
