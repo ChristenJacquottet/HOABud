@@ -157,6 +157,11 @@ export function PublicHeader({ compact = false }: { compact?: boolean }) {
             </a>
           </nav>
         ) : null}
+        {!compact ? (
+          <Button asChild variant="secondary" size="sm" className="hidden sm:inline-flex">
+            <Link href="/demo">Try live demo</Link>
+          </Button>
+        ) : null}
         <Link
           href="/login"
           className="text-sm font-extrabold tracking-[0.05em] uppercase underline-offset-4 hover:underline hover:decoration-[3px]"
@@ -246,8 +251,8 @@ export function BoldLanding() {
                 <Button asChild size="lg" className="w-full sm:w-auto">
                   <Link href="/signup">Start 14 days free</Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="w-full sm:w-auto">
-                  <a href="#ask">Try a sample question</a>
+                <Button asChild variant="secondary" size="lg" className="w-full sm:w-auto">
+                  <Link href="/demo">Try live demo</Link>
                 </Button>
               </div>
               <p className="mt-4 text-[15px] text-muted-foreground">
