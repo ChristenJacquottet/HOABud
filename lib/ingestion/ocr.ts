@@ -71,6 +71,9 @@ export async function ocrPdfPages(args: {
 // Mistral
 
 const MISTRAL_OCR_URL = "https://api.mistral.ai/v1/ocr";
+const MISTRAL_OCR_BATCH_SIZE = 25;
+const MISTRAL_OCR_CONCURRENCY = 2;
+const MISTRAL_BATCH_TIMEOUT_MS = 120_000;
 
 const mistralResponseSchema = z.object({
   pages: z.array(
@@ -80,6 +83,28 @@ const mistralResponseSchema = z.object({
     })
   )
 });
+
+function chunkArray<T>(items: readonly T[], size: number): T[][] {
+  const batches: T[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    batches.push(items.slice(index, index + size));
+  }
+  return batches;
+}
+
+async function mapWithConcurrency<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>) {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const index = next++;
+        results[index] = await fn(items[index]);
+      }
+    })
+  );
+  return results;
+}
 
 function isPubliclyReachable(url: string | undefined): url is string {
   if (!url) return false;
@@ -101,6 +126,63 @@ function cleanMarkdown(markdown: string) {
   return markdown.replace(/!\[[^\]]*\]\([^)]*\)/g, "").trim();
 }
 
+async function mistralOcrBatch({
+  documentUrl,
+  pageNumbers
+}: {
+  documentUrl: string;
+  pageNumbers: number[];
+}): Promise<PageText[]> {
+  const zeroBasedPages = pageNumbers.map((pageNumber) => pageNumber - 1);
+  const requestedPages = new Set(pageNumbers);
+  let lastError: Error | undefined;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+    }
+
+    const response = await fetch(MISTRAL_OCR_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${env.MISTRAL_API_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: env.MISTRAL_OCR_MODEL,
+        document: { type: "document_url", document_url: documentUrl },
+        pages: zeroBasedPages,
+        include_image_base64: false
+      }),
+      signal: AbortSignal.timeout(MISTRAL_BATCH_TIMEOUT_MS)
+    });
+
+    if (response.ok) {
+      const parsed = mistralResponseSchema.parse(await response.json());
+      return parsed.pages.map((page, position) => {
+        const oneBasedFromIndex = page.index + 1;
+        // Keep exact 1-based PDF page alignment from Mistral's document index.
+        const pageNumber = requestedPages.has(oneBasedFromIndex)
+          ? oneBasedFromIndex
+          : (pageNumbers[position] ?? oneBasedFromIndex);
+        return { pageNumber, text: cleanMarkdown(page.markdown) };
+      });
+    }
+
+    const detail = (await response.text()).slice(0, 300);
+    if (response.status === 401 || response.status === 402 || response.status === 403) {
+      throw new MistralBillingOrAuthError(`OCR request failed (HTTP ${response.status}): ${detail}`);
+    }
+
+    lastError = new Error(`OCR request failed (HTTP ${response.status}): ${detail}`);
+    if (response.status !== 429 && response.status < 500) {
+      throw lastError;
+    }
+  }
+
+  throw lastError ?? new Error("OCR request failed.");
+}
+
 async function mistralOcr({
   buffer,
   sourceUrl,
@@ -110,37 +192,20 @@ async function mistralOcr({
   sourceUrl?: string;
   pageNumbers: number[];
 }): Promise<PageText[]> {
+  if (!pageNumbers.length) return [];
+
   // Signed Storage URLs let Mistral fetch the file itself. Local Supabase URLs
   // are not reachable from the internet, so fall back to an inline data URL.
   const documentUrl = isPubliclyReachable(sourceUrl)
     ? sourceUrl
     : `data:application/pdf;base64,${Buffer.from(buffer).toString("base64")}`;
 
-  const response = await fetch(MISTRAL_OCR_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${env.MISTRAL_API_KEY}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify({
-      model: env.MISTRAL_OCR_MODEL,
-      document: { type: "document_url", document_url: documentUrl },
-      pages: pageNumbers.map((pageNumber) => pageNumber - 1),
-      include_image_base64: false
-    }),
-    signal: AbortSignal.timeout(240_000)
-  });
+  const batches = chunkArray(pageNumbers, MISTRAL_OCR_BATCH_SIZE);
+  const batchResults = await mapWithConcurrency(batches, MISTRAL_OCR_CONCURRENCY, (batch) =>
+    mistralOcrBatch({ documentUrl, pageNumbers: batch })
+  );
 
-  if (!response.ok) {
-    const detail = (await response.text()).slice(0, 300);
-    if (response.status === 401 || response.status === 402 || response.status === 403) {
-      throw new MistralBillingOrAuthError(`OCR request failed (HTTP ${response.status}): ${detail}`);
-    }
-    throw new Error(`OCR request failed (HTTP ${response.status}): ${detail}`);
-  }
-
-  const parsed = mistralResponseSchema.parse(await response.json());
-  return parsed.pages.map((page) => ({ pageNumber: page.index + 1, text: cleanMarkdown(page.markdown) }));
+  return batchResults.flat().sort((a, b) => a.pageNumber - b.pageNumber);
 }
 
 // ---------------------------------------------------------------------------
@@ -165,20 +230,6 @@ async function sliceSinglePagePdf(source: PDFDocument, pageNumber: number) {
   const [copied] = await out.copyPages(source, [pageNumber - 1]);
   out.addPage(copied);
   return out.save();
-}
-
-async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>) {
-  const results: R[] = new Array(items.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const index = next++;
-        results[index] = await fn(items[index]);
-      }
-    })
-  );
-  return results;
 }
 
 async function transcribeSinglePage(

@@ -24,6 +24,7 @@ import {
   toCitations,
   type Citation
 } from "@/lib/rag/retrieval";
+import { checkRateLimit, rateLimitHeaders } from "@/lib/security/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -31,6 +32,7 @@ export const maxDuration = 60;
 
 /** Prior messages sent to the model for follow-up context. */
 const HISTORY_LIMIT = 12;
+const CHAT_RATE_LIMIT = { limit: 20, windowMs: 60_000 };
 
 const requestSchema = z.object({
   propertyId: z.string().uuid(),
@@ -43,8 +45,11 @@ const requestSchema = z.object({
 });
 
 /** Plain text: the chat transport shows the response body as the error message. */
-function errorResponse(message: string, status: number) {
-  return new NextResponse(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+function errorResponse(message: string, status: number, headers?: Record<string, string>) {
+  return new NextResponse(message, {
+    status,
+    headers: { "Content-Type": "text/plain; charset=utf-8", ...headers }
+  });
 }
 
 export async function POST(request: Request) {
@@ -79,6 +84,19 @@ export async function POST(request: Request) {
     return errorResponse("Property not found.", 404);
   }
   const { property } = access;
+
+  const rateLimit = checkRateLimit({
+    scope: "chat",
+    key: `${property.org_id}:${context.user.id}`,
+    ...CHAT_RATE_LIMIT
+  });
+  if (!rateLimit.allowed) {
+    return errorResponse(
+      `Too many questions right now. Please wait ${rateLimit.retryAfterSeconds}s and try again.`,
+      429,
+      rateLimitHeaders(rateLimit)
+    );
+  }
 
   const admin = createSupabaseAdminClient();
   const allowance = await checkCanAsk(admin, property.org_id);
