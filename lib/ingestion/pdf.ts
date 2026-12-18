@@ -92,10 +92,12 @@ export async function extractTextLayer(buffer: Uint8Array) {
  */
 export async function parsePdf({
   buffer,
-  sourceUrl
+  sourceUrl,
+  beforeOcr
 }: {
   buffer: Uint8Array;
   sourceUrl?: string;
+  beforeOcr?: (scannedPages: number) => Promise<void> | void;
 }): Promise<ParsedPdf> {
   // pdf.js may transfer (detach) the buffer it is given, so pass a copy.
   const { totalPages, pages, pageLayouts } = await extractTextLayer(buffer.slice());
@@ -119,6 +121,8 @@ export async function parsePdf({
       unreadablePages: scannedPageNumbers.length
     };
   }
+
+  await beforeOcr?.(scannedPageNumbers.length);
 
   const ocrResults = await ocrPdfPages({ buffer, sourceUrl, pageNumbers: scannedPageNumbers });
   const ocrByPage = new Map(ocrResults.map((page) => [page.pageNumber, page.text]));

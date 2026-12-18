@@ -6,10 +6,13 @@ import { getAuthedContext, getPropertyAccess } from "@/lib/auth/access";
 import { checkAllowance } from "@/lib/billing/entitlements";
 import type { DraftFormat } from "@/lib/board/types";
 import { env } from "@/lib/env";
+import { checkRateLimit, rateLimitHeaders } from "@/lib/security/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+const DRAFT_RATE_LIMIT = { limit: 15, windowMs: 60_000 };
 
 const citationSchema = z.object({
   title: z.string().trim().min(1).max(300),
@@ -74,6 +77,18 @@ export async function POST(request: Request) {
   const access = await getPropertyAccess(context, propertyId);
   if (!access) {
     return NextResponse.json({ error: "Property not found." }, { status: 404 });
+  }
+
+  const rateLimit = checkRateLimit({
+    scope: "chat_draft",
+    key: `${access.property.org_id}:${context.user.id}`,
+    ...DRAFT_RATE_LIMIT
+  });
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: `Too many draft requests right now. Please wait ${rateLimit.retryAfterSeconds}s and try again.` },
+      { status: 429, headers: rateLimitHeaders(rateLimit) }
+    );
   }
 
   const allowance = await checkAllowance(createSupabaseAdminClient(), access.property.org_id, "questions");

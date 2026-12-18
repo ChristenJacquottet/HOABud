@@ -9,6 +9,7 @@ import { DraftReplyDialog } from "@/components/chat/draft-reply-dialog";
 import { usePropertyChatContext } from "@/components/chat/property-chat";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { trackEvent } from "@/lib/analytics/posthog";
 import type { BoardCitation } from "@/lib/board/types";
 import { citedLabels, sourceLabel } from "@/lib/chat/citations";
 import { conversationTitle } from "@/lib/chat/messages";
@@ -136,6 +137,7 @@ export function AnswerWorkflowActions() {
 
       setSavedAnswerId(payload.item.id);
       setTaskTitle(buildSuggestedTaskTitle(effectiveQuestion));
+      trackEvent("answer_workflow_used", { action: "save_board" });
       toast.success("Saved for the board", {
         description: `Added to ${chat.propertyName}'s board briefings.`
       });
@@ -177,6 +179,7 @@ export function AnswerWorkflowActions() {
 
       setAddedTask(true);
       setShowTaskForm(false);
+      trackEvent("answer_workflow_used", { action: "still_to_check" });
       toast.success("Added to Still to check", {
         description: `Tracked on ${chat.propertyName}'s home checklist.`
       });
@@ -193,7 +196,13 @@ export function AnswerWorkflowActions() {
         type="button"
         variant="outline"
         size="sm"
-        onClick={() => setDraftOpen(true)}
+        onClick={() => {
+          trackEvent("answer_workflow_used", {
+            action: "draft_reply",
+            format: "homeowner_email"
+          });
+          setDraftOpen(true);
+        }}
         className="min-h-9 border-2 px-3 shadow-none hover:bg-[var(--bb-yellow)] hover:text-[#152232]"
       >
         <Mail className="size-4" aria-hidden="true" />
@@ -310,6 +319,9 @@ export function AnswerWorkflowActions() {
           question={effectiveQuestion}
           answerText={answerText}
           citations={citations}
+          onFormatGenerated={(format) =>
+            trackEvent("answer_workflow_used", { action: "draft_reply", format })
+          }
         />
       ) : null}
     </>

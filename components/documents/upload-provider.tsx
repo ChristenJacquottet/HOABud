@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { trackEvent } from "@/lib/analytics/posthog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -131,6 +132,8 @@ export function DocumentUploadProvider({
         );
       }
       if (!queued.length) return;
+
+      trackEvent("document_upload_started", { file_count: queued.length });
 
       void (async () => {
         const errors = new Map<string, string[]>();

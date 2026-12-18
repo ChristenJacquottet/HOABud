@@ -33,6 +33,15 @@ export type PlanDefinition = {
 
 export const SALES_EMAIL = "hello@hoabud.com";
 export const DEFAULT_TRIAL_DAYS = 14;
+export const MAX_OCR_PAGES_PER_DOCUMENT = 250;
+export const TRIAL_OCR_PAGE_LIMIT = 300;
+export const OCR_PAGE_LIMITS: Record<"trial" | PlanId, number | null> = {
+  trial: TRIAL_OCR_PAGE_LIMIT,
+  board: null,
+  portfolio: null,
+  firm: null,
+  scale: null
+};
 
 export const TRIAL_LIMITS: PlanLimits = { communities: 5, seats: 5, documents: 50, questions: 150 };
 
@@ -189,6 +198,56 @@ export function checkLimit(
   return {
     ok: false,
     reason: `This workspace has used ${scope}${period}. Choose a bigger plan in Settings → Billing to raise it.`,
+    trialEnded: false
+  };
+}
+
+export function formatDocumentOcrLimitMessage(documentOcrPages: number) {
+  return `This document has ${documentOcrPages} scanned pages requiring OCR, which exceeds the ${MAX_OCR_PAGES_PER_DOCUMENT}-page per-document limit. Split the PDF into smaller files and upload them separately.`;
+}
+
+/** Checks per-document and workspace OCR page caps before calling an OCR provider. */
+export function checkOcrLimit({
+  access,
+  documentOcrPages,
+  workspaceOcrPagesUsed
+}: {
+  access: AccessState;
+  documentOcrPages: number;
+  workspaceOcrPagesUsed: number;
+}): { ok: true } | { ok: false; reason: string; trialEnded: boolean } {
+  if (documentOcrPages <= 0) return { ok: true };
+
+  if (documentOcrPages > MAX_OCR_PAGES_PER_DOCUMENT) {
+    return {
+      ok: false,
+      reason: formatDocumentOcrLimitMessage(documentOcrPages),
+      trialEnded: false
+    };
+  }
+
+  if (access.kind === "expired") {
+    return { ok: false, reason: TRIAL_ENDED_MESSAGE, trialEnded: true };
+  }
+
+  const workspaceCap = access.kind === "trial" ? OCR_PAGE_LIMITS.trial : OCR_PAGE_LIMITS[access.plan];
+  if (workspaceCap === null) return { ok: true };
+
+  if (workspaceOcrPagesUsed + documentOcrPages <= workspaceCap) return { ok: true };
+
+  const remaining = Math.max(0, workspaceCap - workspaceOcrPagesUsed);
+  const scope =
+    access.kind === "trial"
+      ? `the trial's ${workspaceCap}-page OCR limit`
+      : `the ${PLANS[access.plan].name} plan's ${workspaceCap}-page OCR limit`;
+  const upgradeHint =
+    access.kind === "trial"
+      ? "Choose a paid plan in Settings → Billing to unlock full OCR."
+      : "Choose a bigger plan in Settings → Billing to raise it.";
+
+  return {
+    ok: false,
+    reason: `This document needs ${documentOcrPages} OCR pages, which exceeds ${scope} (${workspaceOcrPagesUsed} of ${workspaceCap} pages used, ${remaining} remaining). ${upgradeHint}`,
     trialEnded: false
   };
 }

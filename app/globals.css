@@ -1022,3 +1022,313 @@
     transition: none;
   }
 }
+
+/* ==========================================================================
+   Persistent "Aa Larger text" accessibility mode (html[data-text-size="large"])
+   Scales reading copy, citations, sidebar nav, documents table, and settings
+   labels for comfortable legibility without breaking layout chrome.
+   ========================================================================== */
+
+html[data-text-size="large"] .aui-md-p,
+html[data-text-size="large"] .aui-md-li,
+html[data-text-size="large"] .aui-md-ul,
+html[data-text-size="large"] .aui-md-ol,
+html[data-text-size="large"] .aui-user-message-content,
+html[data-text-size="large"] [data-slot="aui_assistant-message-content"] {
+  font-size: 1.1875rem;
+  line-height: 1.65;
+}
+
+html[data-text-size="large"] .aui-md-h1 {
+  font-size: 1.75rem;
+}
+
+html[data-text-size="large"] .aui-md-h2 {
+  font-size: 1.45rem;
+}
+
+html[data-text-size="large"] .aui-md-h3 {
+  font-size: 1.3125rem;
+}
+
+html[data-text-size="large"] .aui-md-h4 {
+  font-size: 1.1875rem;
+}
+
+html[data-text-size="large"] .aui-md-blockquote,
+html[data-text-size="large"] .aui-md-blockquote .aui-md-p {
+  font-size: 1.125rem;
+  line-height: 1.65;
+}
+
+html[data-text-size="large"] .aui-spoken-message-text,
+html[data-text-size="large"] [data-slot="aui_spoken-message-content"] {
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+html[data-text-size="large"] .aui-composer-input {
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+
+html[data-text-size="large"] .aui-composer-disclaimer,
+html[data-text-size="large"] .aui-message-error-root {
+  font-size: 1rem;
+}
+
+/* Inline citation circles & "Show me the page" citation chips */
+html[data-text-size="large"] .aui-md a[aria-label^="Source"],
+html[data-text-size="large"] .aui-md span.rounded-full.border-2 {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.9375rem;
+}
+
+html[data-text-size="large"] [data-slot="aui_assistant-message-content"] > div:not([data-slot]):not(.aui-md):not(.aui-message-error-root) > button,
+html[data-text-size="large"] [data-slot="aui_assistant-message-content"] > div:not([data-slot]):not(.aui-md):not(.aui-message-error-root) > span {
+  font-size: 1rem;
+  line-height: 1.35;
+  padding: 0.55rem 0.95rem;
+}
+
+html[data-text-size="large"] [data-slot="aui_assistant-message-content"] > div:not([data-slot]):not(.aui-md):not(.aui-message-error-root) span.tabular-nums,
+html[data-text-size="large"] [data-slot="badge"],
+html[data-text-size="large"] [data-slot="card"] a[href^="/api/documents/"] {
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+/* Sidebar navigation links & chat history */
+html[data-text-size="large"] [data-slot="sidebar-menu-button"] {
+  font-size: 1.0625rem;
+}
+
+html[data-text-size="large"] [data-slot="sidebar"]:not([data-collapsible="icon"]) [data-slot="sidebar-menu-button"] {
+  min-height: 2.875rem;
+}
+
+html[data-text-size="large"] [data-slot="sidebar-menu-button"][data-size="sm"] {
+  font-size: 1rem;
+}
+
+html[data-text-size="large"] [data-slot="sidebar-group-label"] {
+  font-size: 0.875rem;
+}
+
+html[data-text-size="large"] [data-slot="sidebar-group-content"] {
+  font-size: 1rem;
+}
+
+html[data-text-size="large"] [data-slot="sidebar"] p,
+html[data-text-size="large"] [data-slot="sidebar"] small {
+  font-size: 0.9375rem;
+}
+
+/* Documents table & mobile document cards */
+html[data-text-size="large"] [data-slot="table"],
+html[data-text-size="large"] [data-slot="table-cell"] {
+  font-size: 1.0625rem;
+  line-height: 1.45;
+}
+
+html[data-text-size="large"] [data-slot="table-head"] {
+  font-size: 0.875rem;
+}
+
+html[data-text-size="large"] [data-slot="table-cell"] small {
+  font-size: 0.9375rem;
+}
+
+html[data-text-size="large"] [data-slot="card"] dl {
+  font-size: 1rem;
+}
+
+html[data-text-size="large"] [data-slot="card"] dt {
+  font-size: 0.875rem;
+}
+
+/* Settings form labels, inputs, tabs, and community cards */
+html[data-text-size="large"] [data-slot="label"] {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+html[data-text-size="large"] [data-slot="card"] {
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+html[data-text-size="large"] [data-slot="card-title"] {
+  font-size: 1.4375rem;
+}
+
+html[data-text-size="large"] [data-slot="card-description"],
+html[data-text-size="large"] [data-slot="input"],
+html[data-text-size="large"] [data-slot="textarea"],
+html[data-text-size="large"] [data-slot="select-trigger"],
+html[data-text-size="large"] [data-slot="dialog-description"],
+html[data-text-size="large"] [data-slot="alert-dialog-description"] {
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+html[data-text-size="large"] [data-slot="tabs-trigger"] {
+  font-size: 1rem;
+}
+
+html[data-text-size="large"] [data-slot="card"] small {
+  font-size: 0.9375rem;
+}
+
+html[data-text-size="large"] .legal-prose {
+  font-size: 1.1875rem;
+  line-height: 1.7;
+}
+
+/* ==========================================================================
+   Board-packet print & PDF export
+   ========================================================================== */
+
+[data-bb-print-root="true"] {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 0.6in 0.65in;
+  }
+
+  html,
+  body,
+  html.dark,
+  body.dark {
+    background: #ffffff !important;
+    color: #000000 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  [data-slot="sidebar-wrapper"],
+  [data-slot="sidebar-inset"],
+  [data-slot="aui_thread-viewport"],
+  .aui-thread-root {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  [data-slot="sidebar-rail"],
+  [data-slot="sidebar-trigger"],
+  .bb-no-print,
+  header:not([data-bb-print-header]),
+  nav:not([data-bb-print-nav]),
+  .aui-thread-viewport-footer,
+  .aui-composer-root,
+  .aui-composer-disclaimer,
+  .aui-thread-scroll-to-bottom,
+  .aui-thread-welcome-suggestions,
+  .aui-user-action-bar-wrapper,
+  [data-slot="aui_assistant-message-footer"],
+  [data-slot="aui_thread-load-earlier"],
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+
+  /* When printing a dedicated HOA Bud briefing or board packet, hide all other body children. */
+  body[data-bb-print-active="true"] > *:not([data-bb-print-root="true"]) {
+    display: none !important;
+  }
+
+  [data-bb-print-root="true"] {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 11pt;
+    line-height: 1.55;
+  }
+
+  html[data-text-size="large"] [data-bb-print-root="true"] {
+    font-size: 12pt;
+  }
+
+  [data-bb-print-root="true"] *,
+  [data-bb-print-root="true"] *::before,
+  [data-bb-print-root="true"] *::after {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  [data-bb-print-root="true"] .bb-print-callout {
+    background-color: #f6f6f6 !important;
+  }
+
+  [data-bb-print-root="true"] .bb-print-pill {
+    background-color: #ffffff !important;
+    border-color: #000000 !important;
+    color: #000000 !important;
+  }
+
+  .bb-print-break-avoid,
+  [data-bb-print-root="true"] blockquote,
+  [data-bb-print-root="true"] .bb-print-callout,
+  [data-bb-print-root="true"] .bb-print-question,
+  [data-bb-print-root="true"] .bb-print-citations,
+  [data-bb-print-root="true"] .bb-print-disclaimer,
+  [data-bb-print-root="true"] li {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  [data-bb-print-root="true"] h1,
+  [data-bb-print-root="true"] h2,
+  [data-bb-print-root="true"] h3,
+  [data-bb-print-root="true"] .bb-print-section-label {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  [data-bb-print-root="true"] p {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* High-contrast black-on-white fallback when users invoke browser print directly */
+  [data-slot="card"],
+  [data-slot="aui_assistant-message-content"],
+  .aui-user-message-content,
+  .aui-md-blockquote {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+    box-shadow: none !important;
+  }
+
+  [data-slot="aui_assistant-message-root"],
+  [data-slot="aui_user-message-root"],
+  [data-slot="card"] li {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

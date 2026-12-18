@@ -36,12 +36,27 @@ export type Citation = {
 
 type RawMatchedChunk = Omit<RetrievedChunk, "doc_type" | "effective_date">;
 
-/** Cosine-similarity floor; below this a chunk is noise for this embedding model. */
+/** Cosine-similarity floor for dense-only fallback search. */
 const MIN_SIMILARITY = 0.2;
+/** Slightly lower cosine floor for hybrid search; RRF + FTS keeps exact hits accurate. */
+const HYBRID_MIN_SIMILARITY = 0.15;
+
+function isMissingRpcError(error: { code?: string | null; message?: string | null } | null) {
+  if (!error) return false;
+  if (error.code === "PGRST202" || error.code === "42883") return true;
+  const message = (error.message ?? "").toLowerCase();
+  return (
+    message.includes("could not find the function") ||
+    (message.includes("function") && message.includes("does not exist")) ||
+    message.includes("schema cache")
+  );
+}
 
 /**
- * Searches one property's indexed chunks. Runs through the user-scoped client,
- * so RLS (and `is_org_member` inside the RPC) still applies.
+ * Searches one property's indexed chunks using hybrid vector + full-text RRF
+ * (with automatic fallback to vector-only search if the hybrid RPC is not yet
+ * deployed). Runs through the user-scoped client, so RLS and `is_org_member`
+ * still apply.
  */
 export async function searchPropertyChunks({
   supabase,
@@ -57,19 +72,42 @@ export async function searchPropertyChunks({
   matchCount?: number;
 }): Promise<RetrievedChunk[]> {
   const embedding = await embedText(query);
-  const { data, error } = await supabase.rpc("match_document_chunks", {
-    query_embedding: JSON.stringify(embedding),
-    target_org_id: orgId,
-    target_property_id: propertyId,
-    match_count: matchCount,
-    min_similarity: MIN_SIMILARITY
-  });
+  const serializedEmbedding = JSON.stringify(embedding);
 
-  if (error) {
-    throw new Error(`Document search failed: ${error.message}`);
+  const hybrid = (await supabase.rpc(
+    "match_document_chunks_hybrid" as never,
+    {
+      query_embedding: serializedEmbedding,
+      query_text: query,
+      target_property_id: propertyId,
+      match_count: matchCount,
+      min_similarity: HYBRID_MIN_SIMILARITY
+    } as never
+  )) as unknown as {
+    data: RawMatchedChunk[] | null;
+    error: { code?: string | null; message: string } | null;
+  };
+
+  let rawChunks: RawMatchedChunk[];
+  if (!hybrid.error) {
+    rawChunks = hybrid.data ?? [];
+  } else if (isMissingRpcError(hybrid.error)) {
+    console.warn("[rag] match_document_chunks_hybrid unavailable, falling back to vector search:", hybrid.error.message);
+    const { data, error } = await supabase.rpc("match_document_chunks", {
+      query_embedding: serializedEmbedding,
+      target_org_id: orgId,
+      target_property_id: propertyId,
+      match_count: matchCount,
+      min_similarity: MIN_SIMILARITY
+    });
+    if (error) {
+      throw new Error(`Document search failed: ${error.message}`);
+    }
+    rawChunks = (data ?? []) as RawMatchedChunk[];
+  } else {
+    throw new Error(`Document search failed: ${hybrid.error.message}`);
   }
 
-  const rawChunks = (data ?? []) as RawMatchedChunk[];
   if (!rawChunks.length) return [];
 
   const docIds = [...new Set(rawChunks.map((chunk) => chunk.document_id))];

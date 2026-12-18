@@ -119,16 +119,16 @@ async function loadPdfJs(): Promise<PdfJsModule> {
   return pdfJsPromise;
 }
 
-function getCachedPdfDoc(documentId: string): Promise<PdfDocProxy> {
-  const existing = lruTouch(pdfDocCache, documentId);
+function getCachedPdfDoc(cacheKey: string, url: string): Promise<PdfDocProxy> {
+  const existing = lruTouch(pdfDocCache, cacheKey);
   if (existing) {
-    lruTouch(pdfDocSyncCache, documentId);
+    lruTouch(pdfDocSyncCache, cacheKey);
     return existing;
   }
 
   const promise = loadPdfJs().then((pdfjs) => {
     const task = pdfjs.getDocument({
-      url: `/api/documents/${documentId}/view`,
+      url,
       wasmUrl: "/pdfjs-wasm/",
       disableAutoFetch: true,
       disableStream: false
@@ -136,21 +136,21 @@ function getCachedPdfDoc(documentId: string): Promise<PdfDocProxy> {
     return task.promise;
   });
 
-  lruSet(pdfDocCache, documentId, promise, MAX_PDF_DOCS, (evictedPromise, evictedId) => {
+  lruSet(pdfDocCache, cacheKey, promise, MAX_PDF_DOCS, (evictedPromise, evictedId) => {
     pdfDocSyncCache.delete(evictedId);
     evictedPromise.then((doc) => doc.cleanup()).catch(() => {});
   });
 
   promise
     .then((doc) => {
-      if (pdfDocCache.get(documentId) === promise) {
-        lruSet(pdfDocSyncCache, documentId, doc, MAX_PDF_DOCS);
+      if (pdfDocCache.get(cacheKey) === promise) {
+        lruSet(pdfDocSyncCache, cacheKey, doc, MAX_PDF_DOCS);
       }
     })
     .catch(() => {
-      if (pdfDocCache.get(documentId) === promise) {
-        pdfDocCache.delete(documentId);
-        pdfDocSyncCache.delete(documentId);
+      if (pdfDocCache.get(cacheKey) === promise) {
+        pdfDocCache.delete(cacheKey);
+        pdfDocSyncCache.delete(cacheKey);
       }
     });
 
@@ -242,6 +242,8 @@ async function extractScannedWordBoxes(
 
 export type PdfViewerProps = {
   documentId: string;
+  /** Optional public/custom PDF URL (skips authenticated /api/documents/[id]/view & /pages endpoints). */
+  pdfUrl?: string;
   title: string;
   initialPage?: number;
   chunkIndex?: number | null;
@@ -257,6 +259,7 @@ const MAX_ZOOM = 2.4;
 
 export function PdfViewer({
   documentId,
+  pdfUrl,
   title,
   initialPage = 1,
   chunkIndex = null,
@@ -265,16 +268,19 @@ export function PdfViewer({
   isMobile = false,
   onClose
 }: PdfViewerProps) {
-  const targetKey = `${documentId}:${initialPage}:${chunkIndex ?? ""}:${quote ?? ""}`;
+  const isCustomPdfUrl = Boolean(pdfUrl);
+  const resolvedPdfUrl = pdfUrl ?? `/api/documents/${documentId}/view`;
+  const cacheDocKey = pdfUrl ? `${documentId}::${pdfUrl}` : documentId;
+  const targetKey = `${cacheDocKey}:${initialPage}:${chunkIndex ?? ""}:${quote ?? ""}`;
   const [trackedTargetKey, setTrackedTargetKey] = useState(targetKey);
   const [pdfState, setPdfState] = useState<{
     key: string;
     doc: PdfDocProxy | null;
     error: string | null;
   }>(() => {
-    const cached = pdfDocSyncCache.get(documentId) ?? null;
+    const cached = pdfDocSyncCache.get(cacheDocKey) ?? null;
     return cached
-      ? { key: `${documentId}:0`, doc: cached, error: null }
+      ? { key: `${cacheDocKey}:0`, doc: cached, error: null }
       : { key: "", doc: null, error: null };
   });
   const [page, setPage] = useState<number>(Math.max(1, initialPage));
@@ -285,12 +291,12 @@ export function PdfViewer({
   );
   const [pageSize, setPageSize] = useState<{ width: number; height: number } | null>(() => {
     const initialWidthBucket = Math.round(lastContainerWidthByMode[isMobile ? "mobile" : "desktop"] / 4) * 4;
-    const cached = renderedPageCache.get(`${documentId}:${Math.max(1, initialPage)}:${initialWidthBucket}:1`);
+    const cached = renderedPageCache.get(`${cacheDocKey}:${Math.max(1, initialPage)}:${initialWidthBucket}:1`);
     return cached ? { width: cached.cssWidth, height: cached.cssHeight } : null;
   });
   const [renderedKey, setRenderedKey] = useState<string>("");
   const [highlightState, setHighlightState] = useState<{ key: string; rects: HighlightRect[] }>(() => {
-    const initialHighlightKey = `${documentId}:${Math.max(1, initialPage)}:${chunkIndex ?? ""}:${quote ?? ""}`;
+    const initialHighlightKey = `${cacheDocKey}:${Math.max(1, initialPage)}:${chunkIndex ?? ""}:${quote ?? ""}`;
     const cached = highlightResultCache.get(initialHighlightKey);
     return cached ? { key: initialHighlightKey, rects: cached } : { key: "", rects: [] };
   });
@@ -304,15 +310,15 @@ export function PdfViewer({
     setPageInput(String(target));
   }
 
-  const docLoadKey = `${documentId}:${reloadNonce}`;
-  const cachedPdfDoc = pdfDocSyncCache.get(documentId) ?? null;
+  const docLoadKey = `${cacheDocKey}:${reloadNonce}`;
+  const cachedPdfDoc = pdfDocSyncCache.get(cacheDocKey) ?? null;
   const pdfDoc = pdfState.key === docLoadKey ? pdfState.doc : cachedPdfDoc;
   const error = pdfState.key === docLoadKey ? pdfState.error : null;
   const loadingDoc = !pdfDoc && !error;
   const numPages = pdfDoc?.numPages ?? 0;
   const clampedPage = numPages ? Math.min(Math.max(1, page), numPages) : Math.max(1, page);
   const widthBucket = Math.round(containerWidth / 4) * 4;
-  const bitmapCacheKey = `${documentId}:${clampedPage}:${widthBucket}:${zoom}`;
+  const bitmapCacheKey = `${cacheDocKey}:${clampedPage}:${widthBucket}:${zoom}`;
   const cachedBitmap = renderedPageCache.get(bitmapCacheKey) ?? null;
   const effectivePageSize = cachedBitmap
     ? { width: cachedBitmap.cssWidth, height: cachedBitmap.cssHeight }
@@ -322,9 +328,9 @@ export function PdfViewer({
 
   const wantsHighlight =
     Boolean(pdfDoc) && clampedPage === initialPage && (Boolean(quote?.trim()) || chunkIndex !== null);
-  const currentHighlightKey = `${documentId}:${clampedPage}:${chunkIndex ?? ""}:${quote ?? ""}`;
-  const pageCacheKey = `${documentId}:${clampedPage}`;
-  const chunkCacheKey = `${documentId}:${clampedPage}:${chunkIndex ?? ""}`;
+  const currentHighlightKey = `${cacheDocKey}:${clampedPage}:${chunkIndex ?? ""}:${quote ?? ""}`;
+  const pageCacheKey = `${cacheDocKey}:${clampedPage}`;
+  const chunkCacheKey = `${cacheDocKey}:${clampedPage}:${chunkIndex ?? ""}`;
 
   // Synchronously resolve highlights from in-memory caches (zero flash / zero fetch on reopen).
   const syncHighlightRects = useMemo<HighlightRect[] | null>(() => {
@@ -398,7 +404,7 @@ export function PdfViewer({
   useEffect(() => {
     let cancelled = false;
 
-    getCachedPdfDoc(documentId)
+    getCachedPdfDoc(cacheDocKey, resolvedPdfUrl)
       .then((doc) => {
         if (cancelled) return;
         setPdfState((prev) =>
@@ -420,7 +426,7 @@ export function PdfViewer({
     return () => {
       cancelled = true;
     };
-  }, [documentId, docLoadKey]);
+  }, [cacheDocKey, resolvedPdfUrl, docLoadKey]);
 
   // Render active page to canvas (or blit synchronously from renderedPageCache on hit).
   useEffect(() => {
@@ -544,8 +550,8 @@ export function PdfViewer({
             ? (lruTouch(chunkTextCache, chunkCacheKey) ?? null)
             : null;
 
-        const needLayoutFetch = !boxes || !boxes.length;
-        const needChunkFetch = chunkIndex !== null && !chunkTextCache.has(chunkCacheKey);
+        const needLayoutFetch = !isCustomPdfUrl && (!boxes || !boxes.length);
+        const needChunkFetch = !isCustomPdfUrl && chunkIndex !== null && !chunkTextCache.has(chunkCacheKey);
 
         // 1. Fetch chunk text + any server-cached bounding boxes only when missing from memory.
         if (needLayoutFetch || needChunkFetch) {
@@ -594,12 +600,14 @@ export function PdfViewer({
 
           if (boxes.length && layoutSource) {
             lruSet(pageLayoutCache, pageCacheKey, { source: layoutSource, lines: boxes }, MAX_PAGE_LAYOUTS);
-            // Cache back to Supabase so future opens of this page highlight instantly.
-            void fetch(`/api/documents/${documentId}/pages/${clampedPage}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ source: layoutSource, lines: boxes.slice(0, 2400) })
-            }).catch(() => {});
+            if (!isCustomPdfUrl) {
+              // Cache back to Supabase so future opens of this page highlight instantly.
+              void fetch(`/api/documents/${documentId}/pages/${clampedPage}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ source: layoutSource, lines: boxes.slice(0, 2400) })
+              }).catch(() => {});
+            }
           }
         }
 
@@ -622,6 +630,7 @@ export function PdfViewer({
   }, [
     pdfDoc,
     documentId,
+    isCustomPdfUrl,
     clampedPage,
     wantsHighlight,
     chunkIndex,
@@ -691,7 +700,7 @@ export function PdfViewer({
     return () => el.removeEventListener("keydown", onKeyDown);
   }, [goToPage, onClose, clampedPage]);
 
-  const rawPdfHref = `/api/documents/${documentId}/view#page=${clampedPage}`;
+  const rawPdfHref = `${resolvedPdfUrl.split("#")[0]}#page=${clampedPage}`;
 
   return (
     <div
@@ -905,7 +914,7 @@ export function PdfViewer({
                 type="button"
                 size="sm"
                 onClick={() => {
-                  evictDocumentCaches(documentId);
+                  evictDocumentCaches(cacheDocKey);
                   setReloadNonce((n) => n + 1);
                 }}
               >

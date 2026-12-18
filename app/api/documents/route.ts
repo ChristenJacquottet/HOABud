@@ -9,9 +9,12 @@ import {
   documentStoragePath,
   isPdfUpload
 } from "@/lib/documents/storage";
+import { checkRateLimit, rateLimitHeaders } from "@/lib/security/rate-limit";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
+
+const UPLOAD_RATE_LIMIT = { limit: 15, windowMs: 60_000 };
 
 const requestSchema = z.object({
   propertyId: z.string().uuid(),
@@ -43,6 +46,18 @@ export async function POST(request: Request) {
   }
   if (!isManagerRole(access.role)) {
     return NextResponse.json({ error: "Only owners and admins can upload documents." }, { status: 403 });
+  }
+
+  const rateLimit = checkRateLimit({
+    scope: "documents_upload",
+    key: `${access.property.org_id}:${context.user.id}`,
+    ...UPLOAD_RATE_LIMIT
+  });
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: `Too many upload requests right now. Please wait ${rateLimit.retryAfterSeconds}s and try again.` },
+      { status: 429, headers: rateLimitHeaders(rateLimit) }
+    );
   }
 
   if (!isPdfUpload(fileName, mimeType)) {

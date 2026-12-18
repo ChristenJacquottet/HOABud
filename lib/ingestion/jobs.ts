@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { embedTexts } from "@/lib/ai/embeddings";
+import { checkCanOcr } from "@/lib/billing/entitlements";
 import { DOCUMENTS_BUCKET } from "@/lib/documents/storage";
 import { env } from "@/lib/env";
 import { chunkPages } from "@/lib/ingestion/chunking";
@@ -75,7 +76,16 @@ async function downloadSource(admin: SupabaseAdminClient, storagePath: string) {
 }
 
 async function writeChunks(admin: SupabaseAdminClient, job: ClaimedJob, buffer: Uint8Array, signedUrl?: string) {
-  const parsed = await parsePdf({ buffer, sourceUrl: signedUrl });
+  const parsed = await parsePdf({
+    buffer,
+    sourceUrl: signedUrl,
+    beforeOcr: async (scannedPages) => {
+      const ocrCheck = await checkCanOcr(admin, job.org_id, scannedPages, job.document_id);
+      if (!ocrCheck.ok) {
+        throw new PermanentIngestionError(ocrCheck.reason);
+      }
+    }
+  });
 
   const chunks = chunkPages(parsed.pages, {
     chunkSize: env.HOABUD_CHUNK_SIZE,

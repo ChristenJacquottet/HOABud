@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -17,6 +17,7 @@ import {
   X
 } from "lucide-react";
 import { toast } from "sonner";
+import { formatBoardPacket, PrintBriefingButton } from "@/components/chat/print-briefing";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -281,8 +282,42 @@ export function BoardNotesSection({
   const doneTasks = tasks.filter((t) => t.status === "done");
   const orderedTasks = [...openTasks, ...doneTasks];
 
+  const boardPacket = useMemo(
+    () =>
+      formatBoardPacket({
+        communityName: propertyName,
+        savedAnswers,
+        tasks
+      }),
+    [propertyName, savedAnswers, tasks]
+  );
+  const canPrintPacket = !loading && (savedAnswers.length > 0 || tasks.length > 0);
+
   return (
-    <section aria-label={`Board briefings and follow-ups for ${propertyName}`} className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+    <section
+      aria-label={`Board briefings and follow-ups for ${propertyName}`}
+      className="flex flex-col gap-3.5"
+    >
+      <div className="bb-no-print flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-xl font-black tracking-[-0.025em]">Board meeting packet</h2>
+          <p className="text-sm text-muted-foreground">
+            Saved briefings and open follow-ups formatted cleanly for {propertyName}&apos;s next board meeting.
+          </p>
+        </div>
+        <PrintBriefingButton
+          briefing={boardPacket}
+          label="Print packet"
+          disabled={!canPrintPacket}
+          title={
+            canPrintPacket
+              ? `Print board packet for ${propertyName}`
+              : "Save an answer or add a checklist item to print a board packet"
+          }
+        />
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       {/* Card 1: Saved for the board */}
       <Card className="gap-0 p-5">
         <div className="mb-3 flex items-center justify-between gap-3">
@@ -622,6 +657,7 @@ export function BoardNotesSection({
           </div>
         )}
       </Card>
+      </div>
     </section>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import type { UIMessage } from "ai";
 import { AssistantRuntimeProvider, WebSpeechDictationAdapter } from "@assistant-ui/react";
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/ai-sdk";
 import { PageHeader } from "@/components/app/page-header";
+import { useTextSize } from "@/components/app/text-size-provider";
 import { Thread } from "@/components/assistant-ui/elements/thread.aui";
 import { useConversations } from "@/components/app/conversations-store";
 import { Bud } from "@/components/bud";
@@ -129,7 +130,7 @@ export function PropertyChat({
   canManage
 }: PropertyChatProps) {
   const { upsert } = useConversations();
-  const [largeText, setLargeText] = useState(false);
+  const { largerText, toggleLargerText } = useTextSize();
 
   // Detect browser Web Speech API after hydration so SSR never throws or mismatches.
   const canDictate = useSyncExternalStore(
@@ -216,11 +217,13 @@ export function PropertyChat({
           <PageHeader title={headerTitle} subtitle={headerSubtitle}>
             <button
               type="button"
-              aria-pressed={largeText}
-              onClick={() => setLargeText((value) => !value)}
+              aria-pressed={largerText}
+              aria-label={largerText ? "Larger text is on. Switch to standard text size" : "Switch to larger text size"}
+              title={largerText ? "Larger text is on (click for standard size)" : "Make text larger across HOA Bud"}
+              onClick={toggleLargerText}
               className={cn(
-                "inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border-[3px] border-border px-3 text-sm font-extrabold bb-shadow-sm bb-press-sm",
-                largeText
+                "bb-no-print inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border-[3px] border-border px-3 text-sm font-extrabold bb-shadow-sm bb-press-sm focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-ring",
+                largerText
                   ? "bg-[var(--bb-yellow)] text-[#152232]"
                   : "bg-card text-card-foreground hover:bg-muted"
               )}
@@ -228,7 +231,7 @@ export function PropertyChat({
               Aa<span className="hidden sm:inline"> Larger text</span>
             </button>
           </PageHeader>
-          <div className={cn("min-h-0 flex-1", largeText && "text-[19px] [&_.aui-md-p]:text-[19px] [&_.aui-md-li]:text-[19px]")}>
+          <div className="min-h-0 flex-1">
             <Thread components={components} autoFocus />
           </div>
         </DocumentPanelLayout>

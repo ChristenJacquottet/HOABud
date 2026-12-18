@@ -1,6 +1,7 @@
 // Template: have a licensed attorney review this policy and fill the [bracketed] placeholders before launch.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CookiePreferencesButton } from "@/components/analytics/cookie-banner";
 import { ContactLink, LegalPage, LegalSection } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = {
@@ -25,6 +26,11 @@ const subprocessors = [
     name: "Sentry",
     purpose:
       "Error monitoring; configured to exclude request bodies, AI inputs and outputs, cookies, headers and user identity"
+  },
+  {
+    name: "PostHog",
+    purpose:
+      "Optional, consent-based product analytics; disabled unless you opt in (and when Do Not Track is enabled) and configured to exclude document contents, questions, answers, citations, query tokens and personal identities"
   }
 ];
 
@@ -178,9 +184,28 @@ export default function PrivacyPage() {
 
       <LegalSection id="cookies" title="8. Cookies">
         <p>
-          We use only essential cookies, such as the ones that keep you signed in and remember your selected workspace
-          and community. We do not use advertising or cross-site tracking cookies.
+          HOA Bud separates strictly essential storage from optional, consent-based analytics:
         </p>
+        <ul>
+          <li>
+            <strong>Essential cookies and browser storage:</strong> keep you signed in, remember your selected
+            workspace and community, and save your cookie preference (<code>hoabud:analytics-consent</code>). These
+            are always active so the Service can function.
+          </li>
+          <li>
+            <strong>Optional analytics cookies (PostHog):</strong> used only when analytics are enabled for this
+            deployment, your browser does not send a Do Not Track signal, and you choose{" "}
+            <strong>Accept analytics</strong>. Until you opt in—or if you choose <strong>Essential only</strong>—zero
+            PostHog analytics cookies are set.
+          </li>
+          <li>
+            <strong>Strict privacy exclusions:</strong> when enabled, PostHog runs without autocapture, session
+            recordings, or user profiles; page views record pathnames only (never URL query tokens); and HOA document
+            contents, questions, answers, cited quotes, and email addresses are stripped before any event is sent.
+          </li>
+        </ul>
+        <p>We do not use advertising, retargeting, or cross-site tracking cookies.</p>
+        <CookiePreferencesButton className="mt-4 min-[761px]:ml-12" />
       </LegalSection>
 
       <LegalSection id="your-rights" title="9. Your rights and choices">

@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { useAuthBud } from "@/components/auth/auth-shell";
 import { FormAlert } from "@/components/auth/form-alert";
+import { trackEvent } from "@/lib/analytics/posthog";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -136,6 +137,7 @@ export function SocialAuthButtons({ next }: SocialAuthButtonsProps) {
     setError(null);
     setLoadingProvider(provider.id);
     authBud?.setMood("thinking");
+    trackEvent("oauth_signin_started", { provider: provider.id });
 
     try {
       const enabled = await isProviderEnabledInSupabase(provider.id);

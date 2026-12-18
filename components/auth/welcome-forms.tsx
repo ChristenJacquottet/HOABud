@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { trackEvent } from "@/lib/analytics/posthog";
 
 export type PendingInvitation = {
   id: string;
@@ -167,6 +168,7 @@ export function SampleWorkspaceCard() {
               size="lg"
               disabled={pending}
               aria-busy={pending}
+              onClick={() => trackEvent("sample_community_started", {})}
               className="w-full sm:w-auto"
             >
               {pending ? (
@@ -263,6 +265,7 @@ export function CommunityForm({ orgId, workspaceName }: { orgId: string; workspa
             size="sm"
             disabled={busy}
             aria-busy={demoPending}
+            onClick={() => trackEvent("sample_community_started", {})}
             className="underline decoration-2 underline-offset-4"
           >
             {demoPending ? (
