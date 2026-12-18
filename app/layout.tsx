@@ -7,6 +7,14 @@ import { TextSizeProvider } from "@/components/app/text-size-provider";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import {
+  JsonLd,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+  organizationJsonLd,
+  softwareApplicationJsonLd
+} from "@/lib/seo/site";
 import { cn } from "@/lib/utils";
 
 const archivo = Archivo({
@@ -24,8 +32,21 @@ const courierPrime = Courier_Prime({
 });
 
 export const metadata: Metadata = {
-  title: "HOA Bud",
-  description: "HOA Bud is your little buddy. Ask it anything about your community's rules."
+  metadataBase: new URL(SITE_URL),
+  title: SITE_NAME,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    url: SITE_URL,
+    title: `${SITE_NAME} — Ask anything about your community's rules`,
+    description: SITE_DESCRIPTION
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — Ask anything about your community's rules`,
+    description: SITE_DESCRIPTION
+  }
 };
 
 export default function RootLayout({
@@ -41,6 +62,8 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-svh bg-background font-sans font-medium text-foreground antialiased">
+        <JsonLd data={organizationJsonLd()} />
+        <JsonLd data={softwareApplicationJsonLd()} />
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
           <TextSizeProvider>
             <PostHogProvider>

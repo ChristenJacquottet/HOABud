@@ -182,6 +182,21 @@ export function PublicFooter() {
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-7 gap-y-3 px-4 sm:px-7">
         <Logo href="/" height={36} className="mr-2" />
         <p className="mr-auto text-[#FAF8F4]/90">HOA Bud shows what your documents say. It isn&apos;t legal advice.</p>
+        <Link href="/demo" className="font-bold underline-offset-4 hover:underline">
+          Demo
+        </Link>
+        <Link href="/tools" className="font-bold underline-offset-4 hover:underline">
+          Tools
+        </Link>
+        <Link href="/blog" className="font-bold underline-offset-4 hover:underline">
+          Blog
+        </Link>
+        <Link href="/for" className="font-bold underline-offset-4 hover:underline">
+          For PMS
+        </Link>
+        <Link href="/compare" className="font-bold underline-offset-4 hover:underline">
+          Compare
+        </Link>
         <Link href="/terms" className="font-bold underline-offset-4 hover:underline">
           Terms
         </Link>

@@ -1,0 +1,51 @@
+# HOA Bud
+
+> Where does it say that? I'll show you the page. HOA Bud is a document-grounded AI assistant for HOA boards and Community Association Management (CAM) property managers. Upload a community's CC&Rs, bylaws, rules, policies, and amendments (including crooked scanned PDFs), ask questions in plain English, and verify every answer on the exact highlighted PDF page.
+
+## Core Capabilities
+
+- **Document-Grounded Q&A**: Answers strictly from the selected community's uploaded PDFs (up to 20 MB each). When a question is not covered, HOA Bud states it is not in your documents instead of guessing.
+- **Page-Locked OCR Passage Highlighting**: Combines born-digital PDF text extraction with OCR for scanned pages, keeps chunks strictly inside single-page boundaries (`pdfPage`), and opens the cited PDF beside the chat locked to the exact page with the quoted passage highlighted via fuzzy token-box matching.
+- **Document Hierarchy & Effective Dates**: Tracks document types (`Amendment`, `CC&Rs / Declaration`, `Bylaws`, `Rules & Regulations`, `Policy / Resolution`, `Board Minutes`) and effective dates, surfacing both citations when a newer amendment may conflict with an older rule.
+- **Board-Packet Export & Accessibility**: Clean print/PDF briefing export for board packets and persistent Larger Text reading mode.
+
+## Who It Is For
+
+- **Self-Managed HOA & Condo Boards**: Volunteer board members answering resident rules, architectural review, pet, parking, rental, and assessment questions in seconds without digging through 100-page PDFs.
+- **CAM Property Managers & Management Firms**: Portfolio managers and teams managing 5 to 50+ communities from one workspace with role-based permissions (`Owner`, `Admin`, `Member`) and clean per-community document isolation.
+
+## Security & Multi-Tenant Isolation
+
+- **Multi-Tenant RLS Isolation**: Enforced at the PostgreSQL database and storage layers via Supabase Row-Level Security (`is_org_member(org_id)`) and per-community search scoping (`target_property_id`). One community's governing documents never leak into another community's answers.
+- **Private Storage & User-Scoped Chats**: Uploaded PDFs are stored privately and viewed through short-lived signed URLs after access verification; conversations and messages are restricted to their owning user via RLS.
+- **No AI Training on Your Documents**: HOA Bud never sells your data and never uses customer documents, questions, or answers to train AI models.
+
+## Pricing & 14-Day Free Trial
+
+- **14-Day Free Trial (No Credit Card Required)**: Up to 5 communities, 5 seats, 50 PDFs, 150 questions total, and 300 scanned OCR pages total (max 250 OCR pages per document; born-digital PDFs use 0 OCR pages). Workspaces become read-only when the trial ends until a plan is chosen.
+- **Board**: $49/month ($490/year) — 1 community, 5 seats, 25 PDFs, 250 questions/month.
+- **Portfolio**: $149/month ($1,490/year) — 15 communities, 5 seats, 250 PDFs, 2,000 questions/month.
+- **Firm**: $399/month ($3,990/year) — 50 communities, 15 seats, 800 PDFs, 6,000 questions/month, plus setup help importing documents.
+- **Scale**: From $699/month ($6,990/year, invoiced billing) — 51+ communities (default capacity 150 communities, 30 seats, 3,000 PDFs, 20,000 questions/month; custom limits available) and concierge import.
+
+## Important Disclaimer
+
+HOA Bud is not a law firm and does not provide legal advice. Answers are informational only, do not create an attorney-client relationship, and may miss later amendments or state/local statutes. Always verify every answer against the cited PDF page and consult the association's licensed attorney for disputes, enforcement, or legal interpretation.
+
+## Key Pages & Tools
+
+- [HOA Bud Home](https://hoabud.com/): Product overview, interactive Magnolia Creek sample Q&A, plans, and FAQ.
+- [Interactive Live Demo](https://hoabud.com/demo): Explore Magnolia Creek HOA's CC&Rs, 2024 Amendment, and Pool & Amenity Rules with live highlighted PDF citations and no account required.
+- [CC&R OCR Readiness Checker](https://hoabud.com/tools/ccr-ocr-checker): Inspect HOA PDF text layers vs. scanned pages before uploading.
+- [CAM ROI Calculator](https://hoabud.com/tools/cam-roi-calculator): Estimate manager hours and support time saved across your community portfolio.
+- [Solutions by Role](https://hoabud.com/for): Guides for HOA boards, CAM portfolio managers, and management companies.
+- [Comparisons](https://hoabud.com/compare): How HOA Bud compares with generic AI chat tools, manual PDF search, and resident portals.
+- [Blog & Guides](https://hoabud.com/blog): Practical guides on CC&Rs, amendments, scanned HOA records, and governance workflows.
+
+## Policies & Trust
+
+- [Privacy Policy](https://hoabud.com/privacy): Data handling, subprocessors, security controls, and zero AI model training commitment.
+- [Terms of Service](https://hoabud.com/terms): Subscription terms, customer data ownership, and non-legal-advice terms.
+- [Data Deletion Instructions](https://hoabud.com/data-deletion): Self-service account/document deletion and unauthenticated deletion request workflow.
+- Full Reference: [llms-full.txt](https://hoabud.com/llms-full.txt)
+- Contact: `hello@hoabud.com`
