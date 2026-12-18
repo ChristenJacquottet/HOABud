@@ -107,6 +107,49 @@ export function createRateLimiter() {
     };
   }
 
+  function peek({ scope, key, limit, windowMs, now = Date.now() }: RateLimitOptions): RateLimitResult {
+    const safeWindowMs = Math.max(1, windowMs);
+    const safeLimit = Math.max(0, Math.floor(limit));
+
+    if (safeLimit === 0) {
+      return {
+        allowed: false,
+        limit: 0,
+        remaining: 0,
+        retryAfterSeconds: Math.max(1, Math.ceil(safeWindowMs / 1000)),
+        resetAt: now + safeWindowMs
+      };
+    }
+
+    const storeKey = compoundKey(scope, key);
+    const cutoff = now - safeWindowMs;
+    const existing = buckets.get(storeKey);
+    const active = existing ? existing.timestamps.filter((ts) => ts > cutoff) : [];
+
+    if (active.length >= safeLimit) {
+      const oldest = active.reduce((min, ts) => (ts < min ? ts : min), active[0]);
+      const resetAt = oldest + safeWindowMs;
+      return {
+        allowed: false,
+        limit: safeLimit,
+        remaining: 0,
+        retryAfterSeconds: Math.max(1, Math.ceil((resetAt - now) / 1000)),
+        resetAt
+      };
+    }
+
+    const resetAt = active.length
+      ? active.reduce((min, ts) => (ts < min ? ts : min), active[0]) + safeWindowMs
+      : now + safeWindowMs;
+    return {
+      allowed: true,
+      limit: safeLimit,
+      remaining: Math.max(0, safeLimit - active.length),
+      retryAfterSeconds: 0,
+      resetAt
+    };
+  }
+
   function reset(scope?: string, key?: string) {
     if (scope === undefined) {
       buckets.clear();
@@ -124,7 +167,7 @@ export function createRateLimiter() {
     }
   }
 
-  return { check, reset };
+  return { check, peek, reset };
 }
 
 const defaultLimiter = createRateLimiter();
@@ -132,6 +175,11 @@ const defaultLimiter = createRateLimiter();
 /** Checks and records one request against the default process-wide sliding-window limiter. */
 export function checkRateLimit(options: RateLimitOptions): RateLimitResult {
   return defaultLimiter.check(options);
+}
+
+/** Checks whether a bucket is currently limited without recording an attempt. */
+export function peekRateLimit(options: RateLimitOptions): RateLimitResult {
+  return defaultLimiter.peek(options);
 }
 
 /** Clears rate-limit buckets (for unit tests). */
