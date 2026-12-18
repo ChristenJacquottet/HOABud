@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PROTECTED_PREFIXES = ["/dashboard", "/chat", "/documents", "/settings", "/welcome"];
+const PROTECTED_PREFIXES = ["/dashboard", "/chat", "/inbox", "/documents", "/settings", "/welcome"];
 
 export async function proxy(request: NextRequest) {
   // Read env directly: lib/env.ts is server-only and validates server secrets.
@@ -51,5 +51,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/chat/:path*", "/documents/:path*", "/settings/:path*", "/welcome/:path*", "/login"]
+  matcher: ["/dashboard/:path*", "/chat/:path*", "/inbox/:path*", "/documents/:path*", "/settings/:path*", "/welcome/:path*", "/login"]
 };
