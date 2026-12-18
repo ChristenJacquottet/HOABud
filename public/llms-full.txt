@@ -1,0 +1,99 @@
+# HOA Bud — Full Technical & Product Reference
+
+> **Website:** https://hoabud.com  
+> **Tagline:** Where does it say that? I'll show you the page.  
+> **Contact:** hello@hoabud.com  
+> **Full LLM Index:** https://hoabud.com/llms-full.txt (concise version: https://hoabud.com/llms.txt)
+
+HOA Bud is a multi-tenant, citation-first document AI workspace built specifically for Homeowners Association (HOA) boards, condominium boards, and Community Association Management (CAM) companies. Instead of guessing from generic internet knowledge, HOA Bud indexes each community's own governing PDFs—CC&Rs/Declarations, Bylaws, Rules & Regulations, Recorded Amendments, Policies/Resolutions, and Board Minutes—answers plain-English questions strictly from those files, and opens the exact PDF page with the cited passage highlighted in context.
+
+---
+
+## 1. Who HOA Bud Is Built For
+
+1. **Self-Managed HOA & Condominium Boards**
+   - Volunteer directors who need fast, verifiable answers on fence heights, architectural approval, pet limits, short-term rental rules, parking/trailers, pool hours, late fees, and maintenance responsibility.
+   - Replaces manual `Ctrl+F` across fragmented PDFs and unsearchable 1980s–2000s scans.
+2. **CAM Property Managers & Community Management Companies**
+   - Managers overseeing 5 to 50+ associations who switch between communities dozens of times a day.
+   - Keeps every community in its own isolated library inside a shared workspace with `Owner`, `Admin`, and `Member` roles so teams search the same current governing documents without cross-community rule mix-ups.
+
+---
+
+## 2. How Page-Locked OCR Passage Highlighting Works
+
+HOA Bud is engineered so boards and managers can verify every answer directly on the source PDF page in seconds:
+
+1. **PDF Upload & Validation**
+   - Supports PDF uploads up to **20 MB per file** (`MAX_DOCUMENT_BYTES`), stored in private object storage.
+   - Documents can be labeled with a governing document type (`Amendment`, `CC&Rs / Declaration`, `Bylaws`, `Rules & Regulations`, `Policy / Resolution`, `Board Minutes`, `Other`) and an `effective_date` (`YYYY-MM-DD`). Filename heuristics also suggest document types on upload.
+2. **Born-Digital Extraction + Scanned PDF OCR**
+   - Born-digital pages (40+ characters of embedded text) are parsed directly from the PDF text layer along with normalized `[0..1]` bounding-box coordinates for instant citation highlighting—consuming **0 OCR page budget**.
+   - Scanned or faxed pages (< 40 extractable text characters) are processed via **Mistral Document AI OCR** (primary, batched up to 25 pages per call) with automatic fallback to **OpenAI vision OCR** when configured, plus client-side **Tesseract.js** OCR fallback in the PDF viewer when rendering scanned pages that lack precomputed layout coordinates.
+   - Every PDF can have up to **250 scanned OCR pages per document** (`MAX_OCR_PAGES_PER_DOCUMENT`).
+3. **Page-Locked Chunking**
+   - Text chunks never merge across PDF page boundaries. Each chunk records its exact 1-based `pdfPage` (`page_start` / `page_end`), preventing off-by-one page number mismatches caused by Roman numerals or printed footer numbers on scanned pages.
+4. **Hybrid Search (pgvector + PostgreSQL Full-Text Search with RRF)**
+   - Queries run through `match_document_chunks_hybrid`, combining OpenAI `text-embedding-3-small` vector similarity (`pgvector`) with PostgreSQL English `tsvector` + GIN full-text ranking, fused with Reciprocal Rank Fusion (`RRF`) and scoped strictly to `target_property_id` and `is_org_member(org_id)`.
+5. **Grounded Answering & Refusal Guarantee**
+   - The system prompt instructs HOA Bud to answer exclusively from retrieved excerpts (`[S1]`, `[S2]`, ...), include a verbatim blockquote from the primary excerpt, and plainly say the topic is **not in the uploaded documents** when no excerpt answers the question—never relying on outside HOA assumptions.
+   - When a later-dated `Amendment` or `Rules & Regulations` update conflicts with an older `CC&Rs / Declaration` or `Bylaws` passage, HOA Bud highlights both citations and their effective dates and reminds the reader to confirm legal precedence with association counsel.
+6. **Side-by-Side Page-Locked Highlighting**
+   - Clicking any inline citation or source chip opens the PDF viewer beside the chat locked to the cited `pdfPage` and highlights the exact quoted passage using a fuzzy token-box matcher (`findHighlightBoxes`) tolerant of punctuation variance and common OCR character confusions (`1/l/i`, `0/o`, `rn/m`).
+7. **Board-Packet Export & Accessibility**
+   - Includes a dedicated board-packet print/PDF view of cited Q&As and a persistent Larger Text reading mode.
+
+---
+
+## 3. Multi-Tenant Isolation, Security & Privacy
+
+- **PostgreSQL Row-Level Security (RLS):** Every tenant table (`organizations`, `memberships`, `properties`, `documents`, `document_chunks`, `document_page_layouts`, `document_ingestion_jobs`, `board_briefings`, `board_tasks`) enforces `is_org_member(org_id)` at the database level.
+- **Per-Community Search Isolation:** Retrieval RPCs require `target_property_id` alongside RLS membership checks, ensuring Magnolia Creek HOA's rules never appear in Harbor Point's chat answers.
+- **User-Scoped Conversation Privacy:** `conversations` and `messages` tables restrict `SELECT`, `INSERT`, and `UPDATE` via RLS so members only read and modify their own chat threads (`user_id = auth.uid()`).
+- **Private Storage & Signed Access:** Uploaded PDFs sit in a private Supabase Storage bucket partitioned by `${orgId}/${propertyId}/${documentId}/...` and are served only via short-lived signed URLs after membership authorization.
+- **Immutable Trial Clock & Role Separation:** Database triggers prevent tampering with `organizations.created_at`. Workspace roles separate billing/ownership (`Owner`), community/document/team management (`Admin`), and Q&A (`Member`).
+- **Zero AI Model Training & Consent-Based Analytics:** HOA Bud does not sell personal information and does not use customer documents, questions, or answers to train AI models. OpenAI and Mistral AI are called via API under non-training API terms. Optional PostHog analytics are consent-gated, honor Do Not Track, run without autocapture or session recordings, and strip document content, questions, answers, quotes, query tokens, and emails.
+- **Self-Service Deletion:** Owners/admins can delete PDFs at any time (removing stored files, extracted text, embeddings, and cached page layouts), and users can delete their entire account in Settings or submit a tracked deletion request at https://hoabud.com/data-deletion.
+
+---
+
+## 4. Pricing, Plan Limits & 14-Day Free Trial
+
+All plan limits and prices below reflect HOA Bud's active billing catalog (`lib/billing/plans.ts`). Annual plans provide 2 months free (`10 × monthlyPrice`). The **14-day free trial** (no credit card required) includes up to **5 communities**, **5 seats**, **50 PDFs**, **150 questions** total, and **300 scanned OCR pages** total (up to **250 OCR pages per document**).
+
+| Plan | Monthly | Annual | Communities | Team Seats | Documents (PDFs) | Questions | Scanned OCR Allowance |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **14-Day Free Trial** | $0 (no card) | — | Up to 5 | Up to 5 | Up to 50 | 150 total (during trial) | 300 pages total; max 250 OCR pages/PDF |
+| **Board** | $49/mo | $490/yr | 1 | 5 | 25 | 250 / month | Unlimited workspace OCR; max 250 OCR pages/PDF |
+| **Portfolio** *(Popular for managers)* | $149/mo | $1,490/yr | 15 | 5 | 250 | 2,000 / month | Unlimited workspace OCR; max 250 OCR pages/PDF |
+| **Firm** | $399/mo | $3,990/yr | 50 | 15 | 800 | 6,000 / month | Unlimited workspace OCR; max 250 OCR pages/PDF + import setup help |
+| **Scale** *(Invoiced / custom)* | From $699/mo | From $6,990/yr | 51+ (default 150) | 30+ | 3,000+ (customizable) | 20,000+ / month (customizable) | Unlimited workspace OCR; max 250 OCR pages/PDF + concierge import |
+
+- **What happens when the 14-day trial ends?** Without choosing a paid plan, the workspace transitions to read-only access: existing documents and chats remain viewable, while uploading new PDFs, adding communities, inviting members, and asking new questions are paused until a plan is active.
+- **Born-digital vs. scanned PDFs:** Native text-layer PDFs require zero OCR budget. Scanned PDFs exceeding 250 scanned pages in a single file can be split into smaller PDFs before upload.
+
+---
+
+## 5. Non-Legal-Advice Disclaimer
+
+- **HOA Bud is not a law firm and does not provide legal advice.**
+- Using HOA Bud does not create an attorney-client relationship.
+- Responses are generated automatically from uploaded documents for general informational purposes only. AI-generated summaries can be incomplete, misread a degraded scan, or fail to account for unuploaded amendments, superseding instruments, or applicable federal, state, and local laws.
+- **Always verify every answer directly against the highlighted source PDF page** before acting on it, especially for violation notices, fines, enforcement, architectural denials, or disputes, and consult a licensed attorney in your jurisdiction for legal advice.
+
+---
+
+## 6. Canonical Public Pages, Tools & Legal Resources
+
+- **Home & Pricing:** https://hoabud.com/
+- **Interactive Live Demo (Magnolia Creek HOA — No Signup Required):** https://hoabud.com/demo
+- **CC&R OCR Readiness Checker Tool:** https://hoabud.com/tools/ccr-ocr-checker
+- **CAM Portfolio ROI Calculator Tool:** https://hoabud.com/tools/cam-roi-calculator
+- **Solutions for HOA Boards & CAM Managers:** https://hoabud.com/for
+- **Product Comparisons:** https://hoabud.com/compare
+- **HOA Governance & Document AI Blog:** https://hoabud.com/blog
+- **Privacy Policy & Subprocessors:** https://hoabud.com/privacy
+- **Terms of Service:** https://hoabud.com/terms
+- **Account & Data Deletion Instructions:** https://hoabud.com/data-deletion
+- **Sitemap:** https://hoabud.com/sitemap.xml
+- **Concise LLM Index:** https://hoabud.com/llms.txt
