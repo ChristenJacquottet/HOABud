@@ -1,6 +1,12 @@
 import "server-only";
 import { Resend } from "resend";
 import { invitationHtml, invitationSubject, invitationText } from "@/lib/email/templates/invitation";
+import {
+  inquiryReplyHtml,
+  inquiryReplyText,
+  sanitizeEmailSubject,
+  type InquiryReplyEmail
+} from "@/lib/email/templates/inquiry-reply";
 
 /**
  * Transactional email via Resend (https://resend.com).
@@ -56,6 +62,38 @@ export async function sendInvitationEmail(email: InvitationEmail): Promise<SendR
 
     if (error) {
       console.error("[email] Resend rejected the invitation email:", error.name, error.message);
+      return { sent: false, reason: error.message || "The email provider rejected the message." };
+    }
+    return { sent: true };
+  } catch (error) {
+    console.error("[email] Could not reach Resend:", error);
+    return { sent: false, reason: "Could not reach the email provider." };
+  }
+}
+
+export function isTransactionalEmailConfigured(): boolean {
+  return !("reason" in emailConfig());
+}
+
+export type { InquiryReplyEmail };
+
+export async function sendInquiryReplyEmail(email: InquiryReplyEmail): Promise<SendResult> {
+  const config = emailConfig();
+  if ("reason" in config) return { sent: false, reason: config.reason };
+
+  try {
+    const { error } = await resendClient(config.apiKey).emails.send({
+      from: config.from,
+      to: email.to,
+      subject: sanitizeEmailSubject(email.subject),
+      html: inquiryReplyHtml(email),
+      text: inquiryReplyText(email),
+      ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+      tags: [{ name: "category", value: "inquiry_reply" }]
+    });
+
+    if (error) {
+      console.error("[email] Resend rejected the inquiry reply email:", error.name, error.message);
       return { sent: false, reason: error.message || "The email provider rejected the message." };
     }
     return { sent: true };

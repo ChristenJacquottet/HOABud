@@ -59,6 +59,13 @@ export async function getWorkspaceAccess(admin: AdminClient, orgId: string, now 
   return { access, billingStatus };
 }
 
+function isMissingTableError(error: { code?: string | null; message?: string | null } | null | undefined) {
+  if (!error) return false;
+  if (error.code === "PGRST205" || error.code === "42P01") return true;
+  const message = (error.message ?? "").toLowerCase();
+  return message.includes("does not exist") || message.includes("could not find the table");
+}
+
 /**
  * Plan, trial state and pooled usage for a workspace. Uses the service-role
  * client, so call it only after authorizing the user for `orgId`.
@@ -66,37 +73,68 @@ export async function getWorkspaceAccess(admin: AdminClient, orgId: string, now 
 export async function getEntitlements(admin: AdminClient, orgId: string): Promise<Entitlements> {
   const now = new Date();
   const { access, billingStatus } = await getWorkspaceAccess(admin, orgId, now);
+  const monthStart = access.kind === "subscribed" ? startOfMonthUtc(now) : null;
 
-  // Paid plans count questions per calendar month; the trial counts every question asked.
+  // Paid plans count AI questions per calendar month; the trial counts every question asked.
   let questionsQuery = admin
     .from("messages")
     .select("id", { count: "exact", head: true })
     .eq("org_id", orgId)
     .eq("role", "user");
-  if (access.kind === "subscribed") questionsQuery = questionsQuery.gte("created_at", startOfMonthUtc(now));
+  if (monthStart) questionsQuery = questionsQuery.gte("created_at", monthStart);
 
-  const [communities, members, invitations, documents, questions] = await Promise.all([
-    admin
-      .from("properties")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId)
-      .neq("status", "archived"),
-    admin.from("memberships").select("user_id", { count: "exact", head: true }).eq("org_id", orgId),
-    admin
-      .from("membership_invitations")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId)
-      .is("accepted_at", null)
-      .is("revoked_at", null)
-      .gt("expires_at", now.toISOString()),
-    admin
-      .from("documents")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId)
-      // In-flight uploads count for an hour so parallel requests can't exceed the limit.
-      .or(`status.neq.uploading,created_at.gt.${new Date(now.getTime() - 60 * 60 * 1000).toISOString()}`),
-    questionsQuery
-  ]);
+  // Also meter non-escalated resident portal answers and drafted homeowner inbox replies.
+  let portalQuestionsQuery = admin
+    .from("resident_portal_logs" as never)
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", orgId)
+    .eq("escalated", false);
+  if (monthStart) portalQuestionsQuery = portalQuestionsQuery.gte("created_at", monthStart);
+
+  let inboxDraftsQuery = admin
+    .from("resident_inquiries" as never)
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", orgId)
+    .not("ai_draft_body", "is", null);
+  if (monthStart) inboxDraftsQuery = inboxDraftsQuery.gte("created_at", monthStart);
+
+  const [communities, members, invitations, documents, questions, portalQuestions, inboxDrafts] =
+    await Promise.all([
+      admin
+        .from("properties")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", orgId)
+        .neq("status", "archived"),
+      admin.from("memberships").select("user_id", { count: "exact", head: true }).eq("org_id", orgId),
+      admin
+        .from("membership_invitations")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", orgId)
+        .is("accepted_at", null)
+        .is("revoked_at", null)
+        .gt("expires_at", now.toISOString()),
+      admin
+        .from("documents")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", orgId)
+        // In-flight uploads count for an hour so parallel requests can't exceed the limit.
+        .or(`status.neq.uploading,created_at.gt.${new Date(now.getTime() - 60 * 60 * 1000).toISOString()}`),
+      questionsQuery,
+      portalQuestionsQuery,
+      inboxDraftsQuery
+    ]);
+
+  if (portalQuestions.error && !isMissingTableError(portalQuestions.error)) {
+    console.warn("[entitlements] failed to count resident_portal_logs:", portalQuestions.error.message);
+  }
+  if (inboxDrafts.error && !isMissingTableError(inboxDrafts.error)) {
+    console.warn("[entitlements] failed to count resident_inquiries:", inboxDrafts.error.message);
+  }
+
+  const totalQuestions =
+    (questions.count ?? 0) +
+    (portalQuestions.error ? 0 : (portalQuestions.count ?? 0)) +
+    (inboxDrafts.error ? 0 : (inboxDrafts.count ?? 0));
 
   return {
     access,
@@ -109,7 +147,7 @@ export async function getEntitlements(admin: AdminClient, orgId: string): Promis
       // Pending invitations hold a seat until they are accepted, revoked or expire.
       seats: (members.count ?? 0) + (invitations.count ?? 0),
       documents: documents.count ?? 0,
-      questions: questions.count ?? 0
+      questions: totalQuestions
     }
   };
 }

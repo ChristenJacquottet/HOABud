@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BillingSettings } from "./billing-settings";
 import { CommunitiesSettings } from "./communities-settings";
 import { GeneralSettings } from "./general-settings";
+import { ResidentPortalSettings } from "./resident-portal-settings";
 import { TeamSettings } from "./team-settings";
 import {
   isSettingsTab,
@@ -22,7 +23,8 @@ const TAB_LABELS: Record<SettingsTab, string> = {
   general: "General",
   communities: "Communities",
   team: "Team",
-  billing: "Billing"
+  billing: "Billing",
+  portal: "Resident Portal"
 };
 
 type SettingsTabsProps = {
@@ -56,6 +58,7 @@ export function SettingsTabs({
 }: SettingsTabsProps) {
   const searchParams = useSearchParams();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
+  const canManage = workspace.role === "owner" || workspace.role === "admin";
 
   // Follow ?tab= and #hash navigations (e.g. "/settings#communities" from the sidebar).
   // Next creates a new searchParams object on every navigation, hash-only ones included.
@@ -121,6 +124,9 @@ export function SettingsTabs({
       </TabsContent>
       <TabsContent value="billing">
         <BillingSettings orgId={workspace.id} workspaceName={workspace.name} billing={billing} />
+      </TabsContent>
+      <TabsContent value="portal">
+        <ResidentPortalSettings communities={communities} canManage={canManage} />
       </TabsContent>
     </Tabs>
   );

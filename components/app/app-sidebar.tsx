@@ -8,6 +8,7 @@ import {
   ChevronDown,
   FileText,
   Home,
+  Inbox,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -325,6 +326,14 @@ export function AppSidebar(props: AppSidebarProps) {
               <Link href="/chat">
                 <SquarePen aria-hidden="true" />
                 <span className="group-data-[collapsible=icon]:hidden">Ask Bud</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild tooltip="Inbox" isActive={pathname.startsWith("/inbox")}>
+              <Link href="/inbox">
+                <Inbox aria-hidden="true" />
+                <span className="group-data-[collapsible=icon]:hidden">Inbox</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>

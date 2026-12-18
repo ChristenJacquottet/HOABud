@@ -1,7 +1,7 @@
 import type { OrgRole } from "@/lib/auth/access";
 import type { BillingInterval, PaidPlanId, PlanId, PlanLimits, Usage } from "@/lib/billing/plans";
 
-export const SETTINGS_TABS = ["general", "communities", "team", "billing"] as const;
+export const SETTINGS_TABS = ["general", "communities", "team", "billing", "portal"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export function isSettingsTab(value: unknown): value is SettingsTab {
