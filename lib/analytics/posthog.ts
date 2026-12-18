@@ -19,6 +19,8 @@ export const DISALLOWED_ANALYTICS_KEYS = [
 
 const DISALLOWED_ANALYTICS_TOKENS = new Set<string>(DISALLOWED_ANALYTICS_KEYS);
 
+const SAFE_BOOLEAN_ANALYTICS_KEYS = new Set<string>(["has_quote", "larger_text"]);
+
 const URL_PROPERTIES_TO_STRIP = [
   "$current_url",
   "$initial_current_url",
@@ -109,7 +111,9 @@ export function sanitizeAnalyticsProperties(
 
   const sanitized: Record<string, unknown> = {};
   for (const [key, rawValue] of Object.entries(properties)) {
-    if (isDisallowedAnalyticsKey(key)) continue;
+    const isSafeBooleanFlag =
+      SAFE_BOOLEAN_ANALYTICS_KEYS.has(key) && typeof rawValue === "boolean";
+    if (!isSafeBooleanFlag && isDisallowedAnalyticsKey(key)) continue;
     const cleaned = sanitizeValue(rawValue);
     if (cleaned !== undefined) {
       sanitized[key] = cleaned;

@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode
 } from "react";
+import { trackEvent } from "@/lib/analytics/posthog";
 import { cn } from "@/lib/utils";
 
 export const TEXT_SIZE_STORAGE_KEY = "hoabud:text-size";
@@ -61,6 +62,12 @@ function setStoredLargerText(next: boolean): void {
   }
 }
 
+function toggleStoredLargerText(): void {
+  const next = !getTextSizeSnapshot();
+  setStoredLargerText(next);
+  trackEvent("text_size_toggled", { larger_text: next });
+}
+
 function subscribeTextSize(onStoreChange: () => void): () => void {
   if (typeof window === "undefined") return () => {};
 
@@ -101,7 +108,7 @@ export function TextSizeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleLargerText = useCallback(() => {
-    setStoredLargerText(!getTextSizeSnapshot());
+    toggleStoredLargerText();
   }, []);
 
   const value = useMemo<TextSizeContextValue>(
@@ -136,7 +143,7 @@ export function useTextSize(): TextSizeContextValue {
   }, []);
 
   const fallbackToggleLargerText = useCallback(() => {
-    setStoredLargerText(!getTextSizeSnapshot());
+    toggleStoredLargerText();
   }, []);
 
   return useMemo(

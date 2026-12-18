@@ -7,6 +7,7 @@ import { Printer } from "lucide-react";
 import { parseCitationHref } from "@/components/chat/document-panel";
 import { usePropertyChatContext } from "@/components/chat/property-chat";
 import { Button } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics/posthog";
 import {
   formatBoardDate,
   stripCitationMarkers,
@@ -761,6 +762,10 @@ function usePrintTrigger() {
       document.body.setAttribute("data-bb-print-active", "true");
       window.addEventListener("afterprint", finish);
       mediaQuery?.addEventListener("change", handleMediaChange);
+
+      trackEvent("briefing_printed", {
+        kind: briefing.kind === "board-packet" ? "board_packet" : "answer"
+      });
 
       try {
         window.print();

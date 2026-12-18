@@ -6,6 +6,7 @@ import { ArrowRight, FileText, RotateCcw, Send, Sparkles } from "lucide-react";
 import { Bud, type BudMood } from "@/components/bud";
 import { PdfViewer } from "@/components/documents/pdf-viewer";
 import { Button } from "@/components/ui/button";
+import { trackEvent } from "@/lib/analytics/posthog";
 import {
   DEMO_DOCUMENT_LIST,
   DEMO_SUGGESTED_QUESTIONS,
@@ -240,6 +241,10 @@ export function DemoSandbox() {
       quote: citation.quote,
       citationId: citation.id
     });
+    trackEvent("demo_citation_opened", {
+      document_slug: citation.slug,
+      page_number: citation.page
+    });
   }, []);
 
   const openLibraryDocument = useCallback((doc: DemoDocumentMeta, trigger: HTMLElement | null = null) => {
@@ -268,7 +273,7 @@ export function DemoSandbox() {
   }, []);
 
   const submitQuestion = useCallback(
-    (rawQuestion: string, presetEntryId?: string) => {
+    (rawQuestion: string, options?: { presetEntryId?: string; source?: "suggested" | "typed" }) => {
       const trimmed = rawQuestion.trim();
       if (!trimmed || isThinking) return;
 
@@ -277,8 +282,20 @@ export function DemoSandbox() {
         thinkingTimerRef.current = null;
       }
 
+      const presetEntryId = options?.presetEntryId;
+      const source = options?.source ?? "typed";
       const preset = presetEntryId ? getDemoEntryById(presetEntryId)?.answer : undefined;
       const resolvedAnswer = preset ?? matchDemoQuestion(trimmed);
+      const topicId = resolvedAnswer.found
+        ? presetEntryId ?? resolvedAnswer.id.replace(/^answer-/, "")
+        : null;
+
+      trackEvent("demo_question_submitted", {
+        source,
+        matched: resolvedAnswer.found,
+        topic_id: topicId
+      });
+
       const stamp = Date.now();
       const userId = `u-${stamp}`;
       const assistantId = `a-${stamp}`;
@@ -423,7 +440,10 @@ export function DemoSandbox() {
             </span>
           </p>
           <Button asChild size="xs" variant="outline" className="min-h-8 bg-[#FFFDF9] text-[#152232]">
-            <Link href="/signup">
+            <Link
+              href="/signup"
+              onClick={() => trackEvent("demo_signup_cta_clicked", { placement: "banner" })}
+            >
               Start free trial
               <ArrowRight className="size-3.5" aria-hidden="true" />
             </Link>
@@ -461,7 +481,12 @@ export function DemoSandbox() {
                       <button
                         key={chip.id}
                         type="button"
-                        onClick={() => submitQuestion(chip.question, chip.id === "drones-not-found" ? undefined : chip.id)}
+                        onClick={() =>
+                          submitQuestion(chip.question, {
+                            source: "suggested",
+                            presetEntryId: chip.id === "drones-not-found" ? undefined : chip.id
+                          })
+                        }
                         className={cn(
                           "min-h-14 cursor-pointer rounded-lg border-[3px] border-border px-4 py-2.5 text-left text-[15px] font-extrabold bb-shadow bb-press",
                           chip.isNotFoundExample
@@ -591,7 +616,10 @@ export function DemoSandbox() {
                       type="button"
                       disabled={isThinking}
                       onClick={() =>
-                        submitQuestion(chip.question, chip.id === "drones-not-found" ? undefined : chip.id)
+                        submitQuestion(chip.question, {
+                          source: "suggested",
+                          presetEntryId: chip.id === "drones-not-found" ? undefined : chip.id
+                        })
                       }
                       className={cn(
                         "shrink-0 cursor-pointer rounded-[6px] border-2 border-border px-2.5 py-1 text-xs font-extrabold bb-shadow-sm bb-press-sm disabled:opacity-50",

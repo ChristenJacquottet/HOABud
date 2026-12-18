@@ -185,5 +185,8 @@ api/uploaded_files
 # Local env files
 .env*.local
 
+# PostHog CLI config
+posthog.json
+
 # Review screenshots from research agents (large; keep local)
 docs/research/ux-screens*/

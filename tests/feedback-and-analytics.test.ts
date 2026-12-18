@@ -173,6 +173,25 @@ describe("sanitizeAnalyticsProperties", () => {
     assert.deepEqual(sanitizeAnalyticsProperties(null), {});
     assert.deepEqual(sanitizeAnalyticsProperties(undefined), {});
   });
+
+  it("keeps safe boolean flags has_quote and larger_text while stripping non-boolean values", () => {
+    const sanitized = sanitizeAnalyticsProperties({
+      page_number: 4,
+      has_quote: true,
+      larger_text: false
+    });
+    assert.deepEqual(sanitized, {
+      page_number: 4,
+      has_quote: true,
+      larger_text: false
+    });
+
+    const stripped = sanitizeAnalyticsProperties({
+      has_quote: "Verbatim quote text",
+      larger_text: "Some user text"
+    });
+    assert.deepEqual(stripped, {});
+  });
 });
 
 describe("privacy-first PostHog helpers", () => {

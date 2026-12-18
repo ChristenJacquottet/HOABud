@@ -30,6 +30,7 @@ export type DraftReplyDialogProps = {
   question: string;
   answerText: string;
   citations: BoardCitation[];
+  onFormatGenerated?: (format: DraftFormat) => void;
 };
 
 const FORMAT_TABS: readonly { value: DraftFormat; label: string }[] = [
@@ -45,7 +46,8 @@ export function DraftReplyDialog({
   propertyName,
   question,
   answerText,
-  citations
+  citations,
+  onFormatGenerated
 }: DraftReplyDialogProps) {
   const [format, setFormat] = useState<DraftFormat>("homeowner_email");
   const [recipientName, setRecipientName] = useState("");
@@ -151,6 +153,7 @@ export function DraftReplyDialog({
     setError(null);
     setCopied(false);
     if (!drafts[nextFormat]) {
+      onFormatGenerated?.(nextFormat);
       triggerDraft(nextFormat, recipientName);
     }
   }

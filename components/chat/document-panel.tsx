@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PdfViewer } from "@/components/documents/pdf-viewer";
+import { trackEvent } from "@/lib/analytics/posthog";
 
 export type OpenDocumentRequest = {
   href: string;
@@ -91,6 +92,10 @@ export function DocumentPanelLayout({ children }: { children: ReactNode }) {
       chunkIndex: req.chunkIndex !== undefined ? req.chunkIndex : parsed.chunkIndex,
       quote: req.quote ?? null
     };
+    trackEvent("chat_citation_opened", {
+      page_number: nextDoc.page,
+      has_quote: Boolean(nextDoc.quote && nextDoc.quote.trim())
+    });
     setDoc((prev) =>
       prev &&
       prev.href === nextDoc.href &&
